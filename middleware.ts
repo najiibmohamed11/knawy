@@ -10,5 +10,10 @@ export default clerkMiddleware(
 );
 
 export const config = {
-  matcher: ["/teacher/:path*", "/sign-in/:path*", "/sign-up/:path*"],
+  matcher: [
+    "/teacher/:path*",
+    "/sign-in/:path*",
+    "/sign-up/:path*",
+    "/sso-callback",
+  ],
 };

@@ -1,9 +1,5 @@
-import { SignIn } from "@clerk/nextjs";
+import TeacherAuth from "@/app/components/TeacherAuth";
 
 export default function SignInPage() {
-  return (
-    <main className="grid min-h-dvh place-items-center px-4 py-8">
-      <SignIn routing="path" path="/sign-in" />
-    </main>
-  );
+  return <TeacherAuth />;
 }
