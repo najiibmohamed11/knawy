@@ -1,10 +1,11 @@
 "use client";
+import DepartureNotice from "../../DepartureNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
 import { Label } from "@radix-ui/react-label";
-import { useConvex, useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useParams, useRouter } from "next/navigation";
 import React, { FormEvent, useState } from "react";
@@ -52,8 +53,8 @@ function StudentInfoClient({ quizInfo }: { quizInfo: Doc<"quizzes"> }) {
         setError(errorMessage);
       } finally {
         setIsLoading(false);
-        return;
       }
+      return;
     }
 
     try {
@@ -86,6 +87,9 @@ function StudentInfoClient({ quizInfo }: { quizInfo: Doc<"quizzes"> }) {
         onChange={(e) => setStudentName(e.target.value)}
       />
       <p className="text-red-700">{error && error}</p>
+      <div className="mt-4">
+        <DepartureNotice settings={quizInfo.settings} />
+      </div>
       <Button
         disabled={isLoading || !studentName}
         type="submit"

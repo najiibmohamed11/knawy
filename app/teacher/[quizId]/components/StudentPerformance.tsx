@@ -224,6 +224,7 @@ function StudentPerformance({
                 </>
               )}
               <TableHead>Score</TableHead>
+              <TableHead>Times left quiz</TableHead>
               {questions.map((question) => {
                 return (
                   <HoverCard key={question._id}>
@@ -287,6 +288,17 @@ function StudentPerformance({
                   )}
                   <TableCell>
                     {calculateStudentsScore(student.answers)}
+                  </TableCell>
+                  <TableCell>
+                    <span>{student.departures ?? 0}</span>
+                    {student.closedReason && (
+                      <span className="text-destructive block text-xs">
+                        Closed ·{" "}
+                        {student.closedReason === "departures"
+                          ? "departure limit"
+                          : "time away"}
+                      </span>
+                    )}
                   </TableCell>
                   {questions.map((question) => {
                     const answerOfThisQuestion = student.answers.find(

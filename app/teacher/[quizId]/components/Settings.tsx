@@ -1,5 +1,7 @@
 "use client";
 
+import DepartureLimits from "./DepartureLimits";
+import type { Id } from "@/convex/_generated/dataModel";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import React from "react";
 import { Label } from "@/components/ui/label";
@@ -25,6 +27,8 @@ import { ConvexError } from "convex/values";
 
 interface settingProps {
   settings: {
+    departureLimit?: number;
+    awaySeconds?: number;
     aiPrevention: boolean;
     randomizingQuestions: boolean;
   };
@@ -100,7 +104,6 @@ function Settings({ settings }: settingProps) {
             </Label>
             <ul className="text-muted-foreground ml-6 list-disc text-sm">
               <li>{"student can't copy past text "}</li>
-              <li>tracking tap switches </li>
             </ul>
           </div>
           <Switch
@@ -110,6 +113,12 @@ function Settings({ settings }: settingProps) {
             className="cursor-pointer text-green-400"
           />
         </div>
+        <Separator className="my-4" />
+        <DepartureLimits
+          quizId={quizId as Id<"quizzes">}
+          departureLimit={settings.departureLimit}
+          awaySeconds={settings.awaySeconds}
+        />
         <Separator className="my-4" />
         <div className="flex justify-between">
           <div className="space-y-2">

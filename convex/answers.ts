@@ -39,6 +39,12 @@ export const submitAnswer = mutation({
         "Student or question is unavailable for this quiz.",
       );
     }
+    if (
+      student.closedReason ||
+      (student.awayDeadline !== undefined && Date.now() >= student.awayDeadline)
+    ) {
+      throw new ConvexError("This attempt is closed.");
+    }
     await ctx.db.insert("answers", {
       studentId: studentId,
       quizId: quizId,
@@ -46,8 +52,21 @@ export const submitAnswer = mutation({
       questionId: args.questionId,
       decision: args.decision,
     });
+    const completedQuestions = student.completedQuestions + 1;
+    let finishedWhileAway = false;
+    if (student.awaySince !== undefined) {
+      const questions = await ctx.db
+        .query("questions")
+        .withIndex("by_quiz", (q) => q.eq("quizId", quizId))
+        .take(completedQuestions + 1);
+      finishedWhileAway = completedQuestions >= questions.length;
+    }
     await ctx.db.patch(studentId, {
-      completedQuestions: student.completedQuestions + 1,
+      completedQuestions,
+      ...(finishedWhileAway && {
+        awaySince: undefined,
+        awayDeadline: undefined,
+      }),
     });
   },
 });

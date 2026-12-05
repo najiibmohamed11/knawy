@@ -1,3 +1,5 @@
+import type { MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
@@ -139,6 +141,7 @@ export const changeQuizStatus = mutation({
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
     }
+    if (quiz.status === "active") await clearAwayPeriods(ctx, quizId);
     //activation the quiz when quiz have remaining time
     if (quiz.status === "pause" && quiz.remainingTime) {
       const now = Date.now();
@@ -290,7 +293,7 @@ export const SwitchRandomizingQuestions = mutation({
 
     await ctx.db.patch(quizId, {
       settings: {
-        aiPrevention: quiz.settings.aiPrevention,
+        ...quiz.settings,
         randomizingQuestions: !quiz.settings.randomizingQuestions,
       },
     });
@@ -314,8 +317,8 @@ export const SwitchAiPrevention = mutation({
 
     await ctx.db.patch(quizId, {
       settings: {
+        ...quiz.settings,
         aiPrevention: !quiz.settings.aiPrevention,
-        randomizingQuestions: quiz.settings.randomizingQuestions,
       },
     });
   },
@@ -383,6 +386,7 @@ export const restartEndedQuiz = mutation({
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
     }
+    await clearAwayPeriods(ctx, quizId);
     if (args.duration === 0) {
       await ctx.db.patch(args.quizId, {
         status: "active",
@@ -398,6 +402,62 @@ export const restartEndedQuiz = mutation({
       duration: args.duration,
       remainingTime: args.duration,
       expiresAt: expiresAt,
+    });
+  },
+});
+
+async function clearAwayPeriods(ctx: MutationCtx, quizId: Id<"quizzes">) {
+  const away = await ctx.db
+    .query("students")
+    .withIndex("by_quiz", (q) => q.eq("quizId", quizId))
+    .filter((q) => q.neq(q.field("awaySince"), undefined))
+    .collect();
+  for (const student of away) {
+    await ctx.db.patch(student._id, {
+      awaySince: undefined,
+      awayDeadline: undefined,
+    });
+  }
+}
+
+export const setDepartureLimits = mutation({
+  args: {
+    quizId: v.id("quizzes"),
+    departureLimit: v.optional(v.number()),
+    awaySeconds: v.optional(v.number()),
+  },
+  handler: async (ctx, { quizId, departureLimit, awaySeconds }) => {
+    const user = await ctx.auth.getUserIdentity();
+    const quiz = await ctx.db.get(quizId);
+    if (
+      !user ||
+      !quiz ||
+      (typeof quiz.teacher === "string"
+        ? quiz.teacher
+        : quiz.teacher?.subject) !== user.subject
+    ) {
+      throw new ConvexError("Only the quiz owner can change these limits.");
+    }
+    for (const limit of [departureLimit, awaySeconds]) {
+      if (
+        limit !== undefined &&
+        (!Number.isSafeInteger(limit) || limit < 1 || limit > 86400)
+      ) {
+        throw new ConvexError("Use a whole number between 1 and 86400.");
+      }
+    }
+    // A change applies on the next departure. Invalidate old timed jobs without counting a new exit.
+    if (awaySeconds !== quiz.settings.awaySeconds) {
+      const pending = await ctx.db
+        .query("students")
+        .withIndex("by_quiz", (q) => q.eq("quizId", quizId))
+        .filter((q) => q.neq(q.field("awayDeadline"), undefined))
+        .collect();
+      for (const student of pending)
+        await ctx.db.patch(student._id, { awayDeadline: undefined });
+    }
+    await ctx.db.patch(quizId, {
+      settings: { ...quiz.settings, departureLimit, awaySeconds },
     });
   },
 });

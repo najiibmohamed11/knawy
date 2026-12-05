@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import z from "zod";
+import DepartureNotice from "../../DepartureNotice";
 import Timer from "./components/Timer";
 import { Id } from "@/convex/_generated/dataModel";
 import { toast, Toaster } from "sonner";
@@ -67,14 +68,50 @@ function Quiz() {
   useEffect(() => {
     const readQuestionId = () => {
       const questionIds = localStorage.getItem(studentId);
-      if (!questionIds) {
-        return null;
-      }
-      setAnsweredQuestionsIds(JSON.parse(questionIds));
+      setAnsweredQuestionsIds(questionIds ? JSON.parse(questionIds) : []);
     };
 
     readQuestionId();
-  }, []);
+  }, [studentId]);
+
+  const reportFocus = useMutation(api.student.reportFocus);
+  const tracking =
+    !!fullQuizData &&
+    typeof fullQuizData !== "string" &&
+    !isTimerEnd &&
+    fullQuizData.studentInfo.completedQuestions < fullQuizData.questions.length;
+  useEffect(() => {
+    if (!tracking) return;
+    let previous: boolean | undefined;
+    function report(away: boolean) {
+      if (away === previous) return;
+      previous = away;
+      void reportFocus({
+        quizId: quizId as Id<"quizzes">,
+        studentId: studentId as Id<"students">,
+        away,
+      }).catch(() => {
+        if (previous === away) previous = undefined;
+      });
+    }
+    const leave = () => report(true);
+    const resume = () => {
+      if (!document.hidden) report(false);
+    };
+    const visibility = () => {
+      if (document.hidden) leave();
+      else if (document.hasFocus()) resume();
+    };
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("blur", leave);
+    window.addEventListener("focus", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("focus", resume);
+    };
+  }, [tracking, quizId, studentId, reportFocus]);
 
   //perventing copy text
 
@@ -108,6 +145,24 @@ function Quiz() {
   //validations
   if (fullQuizData === undefined) return <QuizSkeleton />;
   if (fullQuizData === null) return <Invalid />;
+  if (fullQuizData === "attempt closed")
+    return (
+      <main className="grid min-h-dvh place-items-center px-4">
+        <Card className="max-w-md p-6">
+          <h1 className="text-xl font-semibold">Your attempt is closed</h1>
+          <p>
+            You reached the teacher’s limit for leaving this quiz. Your
+            submitted answers have been saved.
+          </p>
+          <Link
+            className="text-primary underline"
+            href={`/${quizId}/${studentId}/result`}
+          >
+            View results
+          </Link>
+        </Card>
+      </main>
+    );
   if (fullQuizData === "paused") return <QuizPaused />;
   if (fullQuizData === "expired" || isTimerEnd) return <QuizExpired />;
   if (fullQuizData === "no questions") return <NoQuestions />;
@@ -202,6 +257,12 @@ function Quiz() {
           )}
         </CardHeader>
         <CardContent className="">
+          <div className="mb-4">
+            <DepartureNotice
+              settings={quizInfo.settings}
+              departures={fullQuizData.studentInfo.departures ?? 0}
+            />
+          </div>
           <h1 className="mb-6 text-xl font-bold break-words">
             {currentQuestion.question}
           </h1>

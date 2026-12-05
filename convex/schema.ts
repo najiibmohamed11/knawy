@@ -27,6 +27,8 @@ export default defineSchema({
       }),
     ),
     settings: v.object({
+      departureLimit: v.optional(v.number()),
+      awaySeconds: v.optional(v.number()),
       aiPrevention: v.boolean(),
       randomizingQuestions: v.boolean(),
     }),
@@ -53,6 +55,12 @@ export default defineSchema({
   students: defineTable({
     name: v.optional(v.string()),
     quizId: v.id("quizzes"),
+    departures: v.optional(v.number()),
+    awaySince: v.optional(v.number()),
+    awayDeadline: v.optional(v.number()),
+    closedReason: v.optional(
+      v.union(v.literal("departures"), v.literal("awayTime")),
+    ),
     admissionDenied: v.optional(v.boolean()),
     uniqueId: v.optional(v.string()),
     secondaryIdentifier: v.optional(v.string()),

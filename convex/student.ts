@@ -4,7 +4,8 @@ import {
   validStudentId,
 } from "../lib/roster";
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query } from "./_generated/server";
 
 export const createStudent = mutation({
   args: { name: v.string(), quizId: v.string() },
@@ -84,6 +85,7 @@ export const getFullQuizData = query({
     )
       return null;
     if (studentInfo.quizId !== quizId) return null;
+    if (studentInfo.closedReason) return "attempt closed";
     if (quizInfo.status === "pause") return "paused";
     if (quizInfo.duration && quizInfo.expiresAt) {
       const remainingTime = Math.max(0, quizInfo.expiresAt - Date.now());
@@ -123,5 +125,85 @@ export const findStudentInLockedQuiz = query({
       return "student not found";
     }
     return student._id;
+  },
+});
+
+export const reportFocus = mutation({
+  args: {
+    studentId: v.id("students"),
+    quizId: v.id("quizzes"),
+    away: v.boolean(),
+  },
+  handler: async (ctx, { studentId, quizId, away }) => {
+    const student = await ctx.db.get(studentId);
+    const quiz = await ctx.db.get(quizId);
+    const now = Date.now();
+    if (
+      !quiz ||
+      student?.quizId !== quizId ||
+      student.closedReason ||
+      quiz.status !== "active" ||
+      (quiz.expiresAt !== undefined && quiz.expiresAt <= now) ||
+      (quiz.restriction && !isOnLockedRoster(student))
+    )
+      return;
+    if (away === (student.awaySince !== undefined)) return;
+    if (!away) {
+      const late =
+        student.awayDeadline !== undefined && now >= student.awayDeadline;
+      await ctx.db.patch(studentId, {
+        awaySince: undefined,
+        awayDeadline: undefined,
+        ...(late && { closedReason: "awayTime" as const }),
+      });
+      return;
+    }
+    const questions = await ctx.db
+      .query("questions")
+      .withIndex("by_quiz", (q) => q.eq("quizId", quizId))
+      .take(student.completedQuestions + 1);
+    if (student.completedQuestions >= questions.length) return;
+
+    const departures = (student.departures ?? 0) + 1;
+    if (
+      quiz.settings.departureLimit &&
+      departures >= quiz.settings.departureLimit
+    ) {
+      await ctx.db.patch(studentId, { departures, closedReason: "departures" });
+      return;
+    }
+    const awayDeadline = quiz.settings.awaySeconds
+      ? now + quiz.settings.awaySeconds * 1000
+      : undefined;
+    await ctx.db.patch(studentId, { departures, awaySince: now, awayDeadline });
+    if (awayDeadline !== undefined) {
+      await ctx.scheduler.runAt(
+        awayDeadline,
+        internal.student.closeAwayAttempt,
+        { studentId, awayDeadline },
+      );
+    }
+  },
+});
+
+export const closeAwayAttempt = internalMutation({
+  args: { studentId: v.id("students"), awayDeadline: v.number() },
+  handler: async (ctx, { studentId, awayDeadline }) => {
+    const student = await ctx.db.get(studentId);
+    if (
+      !student ||
+      student.awayDeadline !== awayDeadline ||
+      student.closedReason
+    )
+      return;
+    const quiz = await ctx.db.get(student.quizId);
+    const expired =
+      quiz?.expiresAt !== undefined && quiz.expiresAt <= awayDeadline;
+    await ctx.db.patch(studentId, {
+      awaySince: undefined,
+      awayDeadline: undefined,
+      ...(quiz?.status === "active" &&
+        !expired && { closedReason: "awayTime" as const }),
+    });
   },
 });
