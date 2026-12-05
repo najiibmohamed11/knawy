@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { readRoster, type RosterEntry } from "@/lib/roster";
+import { createRosterTemplate } from "@/lib/roster-template";
 import * as XLSX from "xlsx";
 
 export default function ImportStudents({
@@ -47,11 +48,24 @@ export default function ImportStudents({
 
   return (
     <section className="space-y-2">
-      <label className="font-semibold" htmlFor="roster-file">
-        Import roster
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="font-semibold" htmlFor="roster-file">
+          Import roster
+        </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            XLSX.writeFile(createRosterTemplate(), "student-roster.xlsx")
+          }
+        >
+          Download template
+        </Button>
+      </div>
       <p className="text-muted-foreground text-sm">
-        Choose an Excel file with an ID column and an optional name column.
+        Fill in one student ID per row. Names are optional. Upload the completed
+        Excel file here.
       </p>
       <Input
         id="roster-file"

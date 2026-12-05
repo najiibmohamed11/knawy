@@ -22,8 +22,7 @@
     "@ai-sdk/openai": "^2.0.64",
     "@ai-sdk/react": "^2.0.89",
     "@ai-sdk/rsc": "^1.0.93",
-    "@clerk/elements": "^0.23.60",
-    "@clerk/nextjs": "^6.31.8",
+    "@clerk/nextjs": "^7.12.0",
     "@formkit/auto-animate": "^0.9.0",
     "@google/gemini-cli": "^0.6.1",
     "@nanostores/react": "git+https://github.com/ai/react.git",
@@ -56,14 +55,15 @@
     "lucide-react": "^0.542.0",
     "next": "16.2.2",
     "next-themes": "^0.4.6",
-    "react": "19.1.0",
+    "react": "~19.1.4",
     "react-day-picker": "^9.9.0",
-    "react-dom": "19.1.0",
+    "react-dom": "~19.1.4",
     "react-scan": "^0.4.3",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.3.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "zod": "^4.1.8"
+    "zod": "^4.1.8",
+    "@clerk/ui": "^1.47.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

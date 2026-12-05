@@ -16,7 +16,8 @@ export function isOnLockedRoster(student: {
 export type RosterEntry = { id: string; name: string };
 
 export function readRoster(rows: string[][]) {
-  const [headers, ...data] = rows;
+  const [headers, ...body] = rows;
+  const data = body.filter((row) => row.some((cell) => cell !== ""));
   const columns = headers?.map((cell) => cell.trim());
   if (
     !columns?.length ||

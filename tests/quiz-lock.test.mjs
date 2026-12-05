@@ -151,3 +151,29 @@ test(
     console.log("Verified local quiz", quizId);
   },
 );
+
+test("downloaded roster template accepts filled rows and keeps leading zeros", async () => {
+  const { createRosterTemplate } = await import("../lib/roster-template.ts");
+  const bytes = XLSX.write(createRosterTemplate(), {
+    type: "buffer",
+    bookType: "xlsx",
+  });
+  const sheet = XLSX.read(bytes, { cellNF: true }).Sheets.Students;
+  assert.equal(sheet.A2.z, "@");
+  assert.equal(sheet.A101.z, "@");
+  XLSX.utils.sheet_add_aoa(sheet, [["0017", "Sam"], ["0018"]], {
+    origin: "A2",
+  });
+  const rows = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    raw: false,
+    defval: "",
+    blankrows: false,
+  });
+  const roster = readRoster(rows);
+  assert.deepEqual(roster.choices, ["Student ID"]);
+  assert.deepEqual(roster.data, [
+    ["0017", "Sam"],
+    ["0018", ""],
+  ]);
+});

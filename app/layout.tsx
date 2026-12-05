@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import ConvexClientProvider from "./ConvexClientProvider";
+import { shadcn } from "@clerk/ui/themes";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ThemeProvider } from "./Theme-Provider";
 // import { ThemeProvider } from "./theme-provider";
@@ -33,7 +34,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ClerkProvider>
+        <ClerkProvider
+          appearance={{ theme: shadcn, options: { showOptionalFields: true } }}
+          signInUrl="/sign-in"
+          signUpUrl="/sign-up"
+          signInFallbackRedirectUrl="/teacher"
+          signUpFallbackRedirectUrl="/teacher"
+        >
           <ConvexClientProvider>
             <ThemeProvider
               attribute="class"

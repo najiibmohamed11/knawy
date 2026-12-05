@@ -1,4 +1,4 @@
-import { auth, Token } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 
 export const getToken = async () => {
   const { getToken } = await auth();
