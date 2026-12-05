@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { Id } from "./_generated/dataModel";
+import { isOnLockedRoster } from "../lib/roster";
 
 export const submitAnswer = mutation({
   args: {
@@ -27,8 +27,17 @@ export const submitAnswer = mutation({
       throw new ConvexError("answer is required");
     }
     const student = await ctx.db.get(studentId);
-    if (!student) {
-      throw new ConvexError("student is exsist");
+    const quiz = await ctx.db.get(quizId);
+    const question = await ctx.db.get(args.questionId);
+    if (
+      !quiz ||
+      question?.quizId !== quizId ||
+      student?.quizId !== quizId ||
+      (quiz.restriction && !isOnLockedRoster(student))
+    ) {
+      throw new ConvexError(
+        "Student or question is unavailable for this quiz.",
+      );
     }
     await ctx.db.insert("answers", {
       studentId: studentId,
@@ -37,11 +46,9 @@ export const submitAnswer = mutation({
       questionId: args.questionId,
       decision: args.decision,
     });
-    const id = await ctx.db.patch(studentId, {
+    await ctx.db.patch(studentId, {
       completedQuestions: student.completedQuestions + 1,
     });
-    console.log(student.completedQuestions);
-    console.log("studentId", studentId);
   },
 });
 

@@ -1,7 +1,7 @@
-import { mutation, MutationCtx, query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
-import { Id } from "./_generated/dataModel";
+import { normalizeStudentId, validStudentId } from "../lib/roster";
 
 export const creatQuiz = mutation({
   args: {
@@ -190,36 +190,61 @@ export const lockQuiz = mutation({
       throw new ConvexError("quiz data not found ");
     }
 
-    await deleteAllStudentsInQuiz(valiQuizId, ctx);
-    const secondaryIdentifier =
-      columns.length > 1
-        ? columns[0] !== uniqueColumnForSearch
-          ? columns[0]
-          : columns[1]
-        : undefined;
-    const restrictingQuiz = ctx.db.patch(valiQuizId, {
-      restriction: {
-        uniqueColumn: uniqueColumnForSearch,
-        otherColumn: secondaryIdentifier,
-      },
-    });
-    const studentsPromis = students.map((row) => {
-      const isRowValid = columns.every((element) => element in row);
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject)
+      throw new ConvexError("Only the quiz owner can change admission.");
+    if (
+      !columns.includes(uniqueColumnForSearch) ||
+      !columns.every((c) => c.trim()) ||
+      new Set(columns).size !== columns.length ||
+      columns.length > 2
+    ) {
+      throw new ConvexError("Choose a valid ID column.");
+    }
+    const secondary = columns.find(
+      (column) => column !== uniqueColumnForSearch,
+    );
+    const selected = new Map<string, string>();
+    for (const row of students) {
+      const raw = row[uniqueColumnForSearch];
+      if (typeof raw !== "string" || !validStudentId(raw))
+        throw new ConvexError("Enter a valid student ID.");
+      const id = normalizeStudentId(raw);
+      if (selected.has(id)) throw new ConvexError("Duplicate student ID.");
+      selected.set(id, secondary ? (row[secondary] ?? "").trim() : "");
+    }
 
-      if (!isRowValid) {
-        return Promise.reject("columns and rows are not matching");
-      }
-      return ctx.db.insert("students", {
+    const existing = await ctx.db
+      .query("students")
+      .withIndex("by_quiz", (q) => q.eq("quizId", valiQuizId))
+      .collect();
+    for (const student of existing) {
+      const id = normalizeStudentId(student.uniqueId ?? student._id);
+      const name = selected.get(id);
+      await ctx.db.patch(student._id, {
+        admissionDenied: name === undefined,
+        ...(name !== undefined && {
+          uniqueId: id,
+          secondaryIdentifier: name || undefined,
+        }),
+      });
+      selected.delete(id);
+    }
+    for (const [uniqueId, name] of selected) {
+      await ctx.db.insert("students", {
         quizId: valiQuizId,
         completedQuestions: 0,
-        uniqueId: row[uniqueColumnForSearch].toLowerCase(),
-        secondaryIdentifier: secondaryIdentifier
-          ? row[secondaryIdentifier]
-          : undefined,
+        uniqueId,
+        secondaryIdentifier: name || undefined,
       });
+    }
+    await ctx.db.patch(valiQuizId, {
+      restriction: {
+        uniqueColumn: uniqueColumnForSearch,
+        otherColumn: secondary,
+      },
     });
-
-    await Promise.all([...studentsPromis, restrictingQuiz]);
   },
 });
 
@@ -239,26 +264,13 @@ export const unlockQuiz = mutation({
       throw new ConvexError("quiz data not found ");
     }
 
-    await deleteAllStudentsInQuiz(quizId, ctx);
-
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject)
+      throw new ConvexError("Only the quiz owner can change admission.");
     await ctx.db.patch(quizId, { restriction: undefined });
   },
 });
-
-const deleteAllStudentsInQuiz = async (
-  quizId: Id<"quizzes">,
-  ctx: MutationCtx,
-) => {
-  const studentsInQuiz = await ctx.db
-    .query("students")
-    .withIndex("by_quiz", (student) => student.eq("quizId", quizId))
-    .collect();
-  if (studentsInQuiz.length > 0) {
-    for (const student of studentsInQuiz) {
-      await ctx.db.delete(student._id);
-    }
-  }
-};
 
 export const SwitchRandomizingQuestions = mutation({
   args: { quizId: v.string() },

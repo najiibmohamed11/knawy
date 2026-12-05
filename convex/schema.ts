@@ -53,6 +53,7 @@ export default defineSchema({
   students: defineTable({
     name: v.optional(v.string()),
     quizId: v.id("quizzes"),
+    admissionDenied: v.optional(v.boolean()),
     uniqueId: v.optional(v.string()),
     secondaryIdentifier: v.optional(v.string()),
     completedQuestions: v.number(),

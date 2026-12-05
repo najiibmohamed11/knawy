@@ -74,6 +74,22 @@ function StudentPerformance({
     return <StudentPerformanceLoading />;
   }
 
+  if (typeof questions === "string" || typeof students === "string") {
+    return <InValidQuiz />;
+  }
+
+  const admissionControls = (
+    <div className="flex flex-wrap gap-2">
+      <LockRoom
+        quizId={quizId}
+        students={students}
+        column={restriction?.uniqueColumn}
+      />
+      {restriction && (
+        <UnlockQuiz quizId={quizId} studentsLength={students.length} />
+      )}
+    </div>
+  );
   if (questions.length === 0) {
     return (
       <Card className="flex flex-col items-center justify-center space-y-2 p-10 text-center">
@@ -84,13 +100,10 @@ function StudentPerformance({
           student performance.
         </p>
         <AddQuestion />
+        {admissionControls}
       </Card>
     );
   }
-  if (typeof questions === "string" || typeof students === "string") {
-    return <InValidQuiz />;
-  }
-
   const formatStudentAnswers = (
     question: question,
     answer: string | number | undefined,
@@ -191,16 +204,9 @@ function StudentPerformance({
   return (
     <Card>
       <CardHeader>
-        <div className="flex justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-medium">Student Performance</h1>
-          {!restriction ? (
-            <LockRoom />
-          ) : (
-            <UnlockQuiz
-              quizId={quizId as string}
-              studentsLength={students.length}
-            />
-          )}
+          {admissionControls}
         </div>
       </CardHeader>
       <CardContent>
@@ -263,7 +269,12 @@ function StudentPerformance({
               return (
                 <TableRow key={student._id}>
                   {!restriction ? (
-                    <TableCell>{student.name || "......."}</TableCell>
+                    <TableCell>
+                      {student.name ||
+                        student.secondaryIdentifier ||
+                        student.uniqueId ||
+                        "......."}
+                    </TableCell>
                   ) : (
                     <>
                       <TableCell>{student.uniqueId || ".........."}</TableCell>

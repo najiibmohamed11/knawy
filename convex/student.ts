@@ -1,3 +1,8 @@
+import {
+  isOnLockedRoster,
+  normalizeStudentId,
+  validStudentId,
+} from "../lib/roster";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
@@ -6,6 +11,10 @@ export const createStudent = mutation({
   handler: async (ctx, args) => {
     const quizId = ctx.db.normalizeId("quizzes", args.quizId);
     if (!quizId) throw new ConvexError("this quiz is not valid");
+    const quiz = await ctx.db.get(quizId);
+    if (!quiz) throw new ConvexError("Quiz not found.");
+    if (quiz.restriction)
+      throw new ConvexError("This quiz requires an allowed student ID.");
     const studentId = await ctx.db.insert("students", {
       name: args.name,
       quizId: quizId,
@@ -35,6 +44,10 @@ export const getAllStudentsInRoom = query({
     const quizId = ctx.db.normalizeId("quizzes", args.quizId);
     if (!quizId) return "this quiz  is not valid quiz";
 
+    const quiz = await ctx.db.get(quizId);
+    const owner =
+      typeof quiz?.teacher === "string" ? quiz.teacher : quiz?.teacher?.subject;
+    if (owner !== user.subject) return "not authenticated";
     const students = await ctx.db
       .query("students")
       .withIndex("by_quiz", (student) => {
@@ -65,7 +78,11 @@ export const getFullQuizData = query({
     const quizInfo = await ctx.db.get(quizId);
     if (!quizInfo) return null;
     const studentInfo = await ctx.db.get(studentId);
-    if (!studentInfo) return null;
+    if (
+      !studentInfo ||
+      (quizInfo.restriction && !isOnLockedRoster(studentInfo))
+    )
+      return null;
     if (studentInfo.quizId !== quizId) return null;
     if (quizInfo.status === "pause") return "paused";
     if (quizInfo.duration && quizInfo.expiresAt) {
@@ -91,13 +108,18 @@ export const findStudentInLockedQuiz = query({
     if (!quizId) {
       throw new ConvexError("invalid quiz id");
     }
+    const quiz = await ctx.db.get(quizId);
+    if (!quiz?.restriction || !validStudentId(args.uniqueId))
+      return "student not found";
     const student = await ctx.db
       .query("students")
       .withIndex("by_uniqueId", (student) =>
-        student.eq("uniqueId", args.uniqueId).eq("quizId", quizId),
+        student
+          .eq("uniqueId", normalizeStudentId(args.uniqueId))
+          .eq("quizId", quizId),
       )
       .unique();
-    if (!student) {
+    if (!student || !isOnLockedRoster(student)) {
       return "student not found";
     }
     return student._id;

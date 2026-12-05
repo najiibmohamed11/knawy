@@ -40,7 +40,7 @@ const UnlockQuiz = ({
   if (studentsLength === 0) {
     return (
       <Button onClick={handleUnLock}>
-        <LockKeyholeOpen /> unlockQuiz
+        <LockKeyholeOpen /> Unlock quiz
       </Button>
     );
   }
@@ -48,15 +48,15 @@ const UnlockQuiz = ({
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button>
-          <LockKeyholeOpen /> unlockQuiz
+          <LockKeyholeOpen /> Unlock quiz
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>Unlock this quiz?</AlertDialogTitle>
           <AlertDialogDescription>
-            All students who have already entered the quiz will be removed and
-            lose their data.
+            Students will be able to join by name. Existing answers are
+            preserved.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
