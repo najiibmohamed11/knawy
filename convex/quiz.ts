@@ -31,7 +31,12 @@ export const creatQuiz = mutation({
       status: "pause",
       remainingTime: args.duration,
       expiresAt: undefined,
-      settings: { aiPrevention: true, randomizingQuestions: true },
+      settings: {
+        aiPrevention: true,
+        randomizingQuestions: true,
+        shuffleOptions: true,
+        singleSessionLock: true,
+      },
       numberOfQuestions: 0,
     });
 
@@ -140,6 +145,11 @@ export const changeQuizStatus = mutation({
     const quiz = await ctx.db.get(quizId);
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
+    }
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can change quiz status.");
     }
     if (quiz.status === "active") await clearAwayPeriods(ctx, quizId);
     //activation the quiz when quiz have remaining time
@@ -290,6 +300,11 @@ export const SwitchRandomizingQuestions = mutation({
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
     }
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can change quiz settings.");
+    }
 
     await ctx.db.patch(quizId, {
       settings: {
@@ -314,6 +329,11 @@ export const SwitchAiPrevention = mutation({
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
     }
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can change quiz settings.");
+    }
 
     await ctx.db.patch(quizId, {
       settings: {
@@ -321,6 +341,75 @@ export const SwitchAiPrevention = mutation({
         aiPrevention: !quiz.settings.aiPrevention,
       },
     });
+  },
+});
+
+export const updateAntiCheatSettings = mutation({
+  args: {
+    quizId: v.id("quizzes"),
+    requireFullscreen: v.optional(v.boolean()),
+    blockSplitScreen: v.optional(v.boolean()),
+    shuffleOptions: v.optional(v.boolean()),
+    singleSessionLock: v.optional(v.boolean()),
+    questionTimeLimitSeconds: v.optional(v.union(v.number(), v.null())),
+    violationLimit: v.optional(v.union(v.number(), v.null())),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity();
+    const quiz = await ctx.db.get(args.quizId);
+    const owner =
+      typeof quiz?.teacher === "string" ? quiz.teacher : quiz?.teacher?.subject;
+    if (!user?.subject || !quiz || owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can change quiz settings.");
+    }
+
+    const nextSettings = { ...quiz.settings };
+    if (args.requireFullscreen !== undefined) {
+      nextSettings.requireFullscreen = args.requireFullscreen;
+    }
+    if (args.blockSplitScreen !== undefined) {
+      nextSettings.blockSplitScreen = args.blockSplitScreen;
+    }
+    if (args.shuffleOptions !== undefined) {
+      nextSettings.shuffleOptions = args.shuffleOptions;
+    }
+    if (args.singleSessionLock !== undefined) {
+      nextSettings.singleSessionLock = args.singleSessionLock;
+    }
+    if (args.questionTimeLimitSeconds !== undefined) {
+      if (args.questionTimeLimitSeconds === null) {
+        nextSettings.questionTimeLimitSeconds = undefined;
+      } else {
+        if (
+          !Number.isSafeInteger(args.questionTimeLimitSeconds) ||
+          args.questionTimeLimitSeconds < 5 ||
+          args.questionTimeLimitSeconds > 3600
+        ) {
+          throw new ConvexError(
+            "Question time limit must be between 5 and 3600 seconds.",
+          );
+        }
+        nextSettings.questionTimeLimitSeconds = args.questionTimeLimitSeconds;
+      }
+    }
+    if (args.violationLimit !== undefined) {
+      if (args.violationLimit === null) {
+        nextSettings.violationLimit = undefined;
+      } else {
+        if (
+          !Number.isSafeInteger(args.violationLimit) ||
+          args.violationLimit < 1 ||
+          args.violationLimit > 100
+        ) {
+          throw new ConvexError(
+            "Violation limit must be a whole number between 1 and 100.",
+          );
+        }
+        nextSettings.violationLimit = args.violationLimit;
+      }
+    }
+
+    await ctx.db.patch(args.quizId, { settings: nextSettings });
   },
 });
 
@@ -338,6 +427,11 @@ export const deleteQuiz = mutation({
     const quiz = await ctx.db.get(quizId);
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
+    }
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can delete this quiz.");
     }
 
     const studentsInQuiz = await ctx.db
@@ -367,6 +461,13 @@ export const deleteQuiz = mutation({
         await ctx.db.delete(question._id);
       }
     }
+    const eventsInQuiz = await ctx.db
+      .query("proctoringEvents")
+      .withIndex("by_quiz", (event) => event.eq("quizId", quizId))
+      .collect();
+    for (const event of eventsInQuiz) {
+      await ctx.db.delete(event._id);
+    }
     await ctx.db.delete(quizId);
   },
 });
@@ -385,6 +486,11 @@ export const restartEndedQuiz = mutation({
     const quiz = await ctx.db.get(quizId);
     if (!quiz) {
       throw new ConvexError("quiz data not found ");
+    }
+    const owner =
+      typeof quiz.teacher === "string" ? quiz.teacher : quiz.teacher?.subject;
+    if (owner !== user.subject) {
+      throw new ConvexError("Only the quiz owner can restart this quiz.");
     }
     await clearAwayPeriods(ctx, quizId);
     if (args.duration === 0) {

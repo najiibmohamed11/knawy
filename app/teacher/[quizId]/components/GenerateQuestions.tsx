@@ -1,19 +1,17 @@
+import { useState } from "react";
+import { experimental_useObject as useObject } from "@ai-sdk/react";
+import { RotateCw, WandSparkles } from "lucide-react";
+import z from "zod";
+import { questionSchema, type questionSchemaType } from "@/schema/ai";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ArrowUpIcon, RotateCw, Sparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupTextarea,
-} from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -23,18 +21,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { questionSchema, questionSchemaType } from "@/schema/ai";
-import { experimental_useObject as useObject } from "@ai-sdk/react";
-import z from "zod";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import QuestionItem from "./questionItem";
-import { CheckedState } from "@radix-ui/react-checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
-import { Toaster } from "sonner";
+import QuestionItem from "./questionItem";
 
-type questionType = "True/False" | "Multiple Choice" | "Short Answer";
+const types = ["Multiple Choice", "True/False", "Short Answer"] as const;
 
-function GenerateQuestions() {
+export default function GenerateQuestions() {
   const {
     object: questions,
     isLoading,
@@ -45,215 +38,147 @@ function GenerateQuestions() {
     api: "/api/generateQuestions",
     schema: z.array(questionSchema),
   });
-
-  const [questionsTypes, setQuestionsTypes] = useState<questionType[]>([
-    "Multiple Choice",
-  ]);
-  const [questionsLength, setQuestionsLength] = useState("10");
-  const [topicAboutTheQuiz, setTopicAboutTheQuiz] = useState("");
-  const lastElementRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!questions || !lastElementRef.current) return;
-    lastElementRef.current.scrollIntoView({ behavior: "smooth" });
-  }, [questions]);
-
-  const handleCheckChange = (
-    state: CheckedState,
-    questionType: questionType,
-  ) => {
-    if (state) {
-      setQuestionsTypes((prev) => [...prev, questionType]);
-      return;
-    }
-    const filtredQuestionTypes = questionsTypes.filter(
-      (type) => type !== questionType,
-    );
-    setQuestionsTypes(filtredQuestionTypes);
-  };
-
-  const clearQuestions = () => {
-    setQuestionsTypes(["Multiple Choice"]);
-    setQuestionsLength("10");
-    setTopicAboutTheQuiz("");
-    clear();
-  };
+  const [questionsTypes, setTypes] = useState<
+    questionSchemaType["questionType"][]
+  >(["Multiple Choice"]);
+  const [questionsLength, setLength] = useState("10");
+  const [topic, setTopic] = useState("");
 
   return (
     <Dialog>
-      <Toaster position="top-center" />
-
       <DialogTrigger asChild>
-        <Button>
-          <Sparkles className="mr-2 h-4 w-4" />
-          Generate Questions
+        <Button variant="outline">
+          <WandSparkles /> Generate questions
         </Button>
       </DialogTrigger>
-
-      <DialogContent className="max-h-[90vh] min-w-2xl space-y-5">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Generate Question</DialogTitle>
+          <DialogTitle>Generate questions</DialogTitle>
+          <DialogDescription>
+            Review each suggestion before adding it to your quiz.
+          </DialogDescription>
         </DialogHeader>
-
         {!questions ? (
           <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!prompt) return;
-              await submit({
+            className="grid gap-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (isLoading || !topic.trim() || !questionsTypes.length) return;
+              submit({
                 questionsLength,
                 questionsTypes,
-                topicAboutTheQuiz,
+                topicAboutTheQuiz: topic.trim(),
               });
             }}
           >
-            <div className="space-y-2">
-              <Label>Question Types</Label>
-              <div className="flex flex-col gap-2 pl-2">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="mcq"
-                    name="questionTypes"
-                    value="Multiple Choice"
-                    onCheckedChange={(e) =>
-                      handleCheckChange(e, "Multiple Choice")
-                    }
-                    checked={questionsTypes.includes("Multiple Choice")}
-                  />
-                  <label
-                    htmlFor="mcq"
-                    className="text-sm leading-none font-medium"
-                  >
-                    Multiple Choice
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="truefalse"
-                    name="questionTypes"
-                    value="True/False"
-                    checked={questionsTypes.includes("True/False")}
-                    onCheckedChange={(e) => handleCheckChange(e, "True/False")}
-                  />
-                  <label
-                    htmlFor="truefalse"
-                    className="text-sm leading-none font-medium"
-                  >
-                    True / False
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="short"
-                    name="questionTypes"
-                    value="short"
-                    checked={questionsTypes.includes("Short Answer")}
-                    onCheckedChange={(e) =>
-                      handleCheckChange(e, "Short Answer")
-                    }
-                  />
-                  <label
-                    htmlFor="short"
-                    className="text-sm leading-none font-medium"
-                  >
-                    Short Answer
-                  </label>
-                </div>
-              </div>
+            <div className="grid gap-2">
+              <Label htmlFor="topic">Topic</Label>
+              <Textarea
+                id="topic"
+                required
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder="What should the questions cover?"
+              />
             </div>
-
-            {/* --- Question Length --- */}
-            <div className="space-y-2">
-              <Label>Number of Questions</Label>
-              <Select
-                name="questionLength"
-                onValueChange={(value) => setQuestionsLength(value)}
-                defaultValue={questionsLength}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select number" />
+            <fieldset>
+              <legend className="mb-3 text-sm font-medium">
+                Question types
+              </legend>
+              <div className="flex flex-wrap gap-4">
+                {types.map((type) => (
+                  <Label key={type}>
+                    <Checkbox
+                      checked={questionsTypes.includes(type)}
+                      onCheckedChange={(checked) =>
+                        setTypes((current) =>
+                          checked
+                            ? [...current, type]
+                            : current.filter((item) => item !== type),
+                        )
+                      }
+                    />
+                    {type}
+                  </Label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="grid gap-2">
+              <Label htmlFor="question-count">Number of questions</Label>
+              <Select value={questionsLength} onValueChange={setLength}>
+                <SelectTrigger id="question-count" className="w-full">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="10">10 Questions</SelectItem>
-                  <SelectItem value="20">20 Questions</SelectItem>
-                  <SelectItem value="30">30 Questions</SelectItem>
+                  {["10", "20", "30"].map((count) => (
+                    <SelectItem key={count} value={count}>
+                      {count}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
-
-            {/* --- Input Area --- */}
-            <InputGroup>
-              <InputGroupTextarea
-                placeholder="Ask, Search or Chat..."
-                name="prompt"
-                onChange={(e) => setTopicAboutTheQuiz(e.target.value)}
-              />
-              <InputGroupAddon align="block-end" className="flex justify-end">
-                <InputGroupButton
-                  variant="default"
-                  className="rounded-full"
-                  size="icon-xs"
-                  type="submit"
-                  disabled={isLoading}
-                >
-                  {isLoading ? <Spinner /> : <ArrowUpIcon />}
-                  <span className="sr-only">Send</span>
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
+            <Button
+              type="submit"
+              disabled={isLoading || !topic.trim() || !questionsTypes.length}
+            >
+              {isLoading ? (
+                <>
+                  <Spinner /> Generating…
+                </>
+              ) : (
+                "Generate questions"
+              )}
+            </Button>
           </form>
         ) : (
           <>
-            <ScrollArea className="max-h-96 border">
-              {questions?.map((question, index) => {
-                if (!question)
-                  return (
-                    <p key={index}>
-                      {" "}
-                      <Button variant="ghost" onClick={clearQuestions}>
-                        <RotateCw />{" "}
-                      </Button>{" "}
-                      something whent wrong
-                    </p>
-                  );
+            <div className="max-h-[50dvh] divide-y overflow-y-auto">
+              {questions.map((item, index) => {
+                const result = questionSchema.safeParse(item);
                 if (
-                  question.questionType !== "Short Answer" &&
-                  (question.correctIndex === undefined ||
-                    question.options === undefined)
+                  !result.success ||
+                  (result.data.questionType === "Multiple Choice" &&
+                    !result.data.options?.[result.data.correctIndex])
                 ) {
-                  if (index >= 1) return null;
-                  return (
-                    <p key={index} className="text-red-500">
-                      {" "}
-                      <Button variant="ghost" onClick={clearQuestions}>
-                        <RotateCw />{" "}
-                      </Button>{" "}
-                      opps ai error {!question.correctIndex && "correct index"}{" "}
-                      {!question.options && "options"} missing!
+                  return isLoading ? null : (
+                    <p
+                      key={index}
+                      className="text-muted-foreground py-2 text-sm"
+                    >
+                      Question {index + 1} is incomplete.
                     </p>
                   );
                 }
-                return (
-                  <QuestionItem
-                    question={question as questionSchemaType}
-                    key={index}
-                  />
-                );
+                return <QuestionItem key={index} question={result.data} />;
               })}
-              <div ref={lastElementRef}></div>
-            </ScrollArea>
-            <div className="flex items-center justify-end gap-3">
-              <Button variant="ghost" onClick={clearQuestions}>
-                <RotateCw />{" "}
-              </Button>
-              <Button>add all </Button>
+              {!questions.length && !isLoading && (
+                <p className="text-sm">No questions were generated.</p>
+              )}
             </div>
+            <Button
+              variant="outline"
+              disabled={isLoading}
+              onClick={() => clear()}
+            >
+              {isLoading ? (
+                <>
+                  <Spinner /> Generating…
+                </>
+              ) : (
+                <>
+                  <RotateCw /> Start over
+                </>
+              )}
+            </Button>
           </>
         )}
-        {error && <div>{error.message}</div>}
+        {error && (
+          <p role="alert" className="text-destructive text-sm">
+            Couldn’t generate questions. Please try again.
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
-
-export default GenerateQuestions;

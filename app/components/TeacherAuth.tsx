@@ -10,6 +10,8 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import EntryCard from "./EntryCard";
+import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 
 type Step =
@@ -19,6 +21,8 @@ type Step =
   | "resetCode"
   | "newPassword"
   | "device";
+type AuthError = { code: string; longMessage?: string };
+
 const headings = {
   verify: "Verify your email",
   recovery: "Reset your password",
@@ -33,10 +37,10 @@ function Field({
   ...props
 }: ComponentProps<typeof Input> & { label: string; name: string }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium" htmlFor={name}>
-      {label}
-      <Input id={name} name={name} required className="h-11" {...props} />
-    </label>
+    <div className="grid gap-2">
+      <Label htmlFor={name}>{label}</Label>
+      <Input id={name} name={name} required {...props} />
+    </div>
   );
 }
 
@@ -107,17 +111,25 @@ export default function TeacherAuth({
     }
   }
 
-  function check(result: { error: { longMessage?: string } | null }) {
-    if (result.error) {
-      const message = result.error.longMessage;
-      const err = new Error(
-        message && !/clerk|https?:\/\//i.test(message)
-          ? message
+  function check(result: {
+    error: (AuthError & { errors?: AuthError[] }) | null;
+  }) {
+    if (!result.error) return;
+
+    const { code, longMessage } = result.error.errors?.[0] ?? result.error;
+    const invalidCredentials =
+      code === "form_identifier_not_found" ||
+      code === "form_password_incorrect" ||
+      code === "form_password_or_identifier_incorrect";
+    const err = new Error(
+      invalidCredentials
+        ? "Check your email and password. If you’re new to Knowy, create an account. If you forgot your password, use Forgot password?"
+        : longMessage && !/clerk|https?:\/\//i.test(longMessage)
+          ? longMessage
           : "Could not complete this request. Please try again.",
-      );
-      err.name = "FormError";
-      throw err;
-    }
+    );
+    err.name = "FormError";
+    throw err;
   }
 
   const navigate = ({
@@ -237,177 +249,164 @@ export default function TeacherAuth({
       : "Teacher sign in"
     : headings[step];
   return (
-    <main className="bg-muted/35 grid min-h-dvh place-items-center px-4 py-8">
-      <section className="bg-card w-full max-w-md space-y-6 rounded-2xl border p-6 shadow-sm sm:p-9">
-        <header className="space-y-5">
-          <Link href="/" aria-label="Knowy home" className="inline-block">
-            <Image
-              src="/logo-light.svg"
-              width={104}
-              height={32}
-              alt="Knowy"
-              className="dark:hidden"
+    <EntryCard title={title}>
+      {verifying && (
+        <p className="text-muted-foreground text-sm">
+          {step === "device" && factor === "totp"
+            ? "Enter the code from your authenticator app."
+            : "Enter the verification code sent to " + email + "."}
+        </p>
+      )}
+      <form key={step} onSubmit={submit} className="grid gap-4">
+        {account && register && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              name="firstName"
+              label="First name"
+              autoComplete="given-name"
             />
-            <Image
-              src="/logo-dark.svg"
-              width={104}
-              height={32}
-              alt="Knowy"
-              className="hidden dark:block"
+            <Field
+              name="lastName"
+              label="Last name (optional)"
+              autoComplete="family-name"
+              required={false}
             />
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        </header>
+          </div>
+        )}
+        {(account || step === "recovery") && (
+          <Field
+            label="Email address"
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        )}
+        {(account || step === "newPassword") && (
+          <Field
+            label={step === "newPassword" ? "New password" : "Password"}
+            name="password"
+            type="password"
+            autoComplete={
+              register || !account ? "new-password" : "current-password"
+            }
+          />
+        )}
+        {account && !register && (
+          <Button
+            variant="link"
+            type="button"
+            onClick={() => change("recovery")}
+            className="h-auto justify-self-start p-0"
+          >
+            Forgot password?
+          </Button>
+        )}
         {verifying && (
-          <p className="text-muted-foreground text-sm">
-            {step === "device" && factor === "totp"
-              ? "Enter the code from your authenticator app."
-              : "Enter the verification code sent to " + email + "."}
+          <Field
+            label="Verification code"
+            name="code"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            autoFocus
+          />
+        )}
+        {account && register && <div id="clerk-captcha" />}
+        {error && (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
           </p>
         )}
-        <form key={step} onSubmit={submit} className="grid gap-4">
-          {account && register && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                name="firstName"
-                label="First name"
-                autoComplete="given-name"
-              />
-              <Field
-                name="lastName"
-                label="Last name (optional)"
-                autoComplete="family-name"
-                required={false}
-              />
-            </div>
-          )}
-          {(account || step === "recovery") && (
-            <Field
-              label="Email address"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          )}
-          {(account || step === "newPassword") && (
-            <Field
-              label={step === "newPassword" ? "New password" : "Password"}
-              name="password"
-              type="password"
-              autoComplete={
-                register || !account ? "new-password" : "current-password"
-              }
-            />
-          )}
-          {account && !register && (
-            <button
-              type="button"
-              onClick={() => change("recovery")}
-              className="text-primary justify-self-start text-sm underline-offset-4 hover:underline"
-            >
-              Forgot password?
-            </button>
-          )}
-          {verifying && (
-            <Field
-              label="Verification code"
-              name="code"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              autoFocus
-            />
-          )}
-          {account && register && <div id="clerk-captcha" />}
-          {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="text-sm">
-              {notice}
-            </p>
-          )}
+        {notice && (
+          <p role="status" className="text-sm">
+            {notice}
+          </p>
+        )}
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={!isLoaded || busy}
+        >
+          {busy
+            ? "Please wait…"
+            : account
+              ? register
+                ? "Create account"
+                : "Sign in"
+              : step === "recovery"
+                ? "Send reset code"
+                : step === "newPassword"
+                  ? "Save password"
+                  : "Verify code"}
+        </Button>
+      </form>
+      {account ? (
+        <>
+          <div className="text-muted-foreground flex items-center gap-3 text-xs">
+            <span className="grow border-t" />
+            or
+            <span className="grow border-t" />
+          </div>
           <Button
-            type="submit"
+            variant="outline"
             size="lg"
             className="w-full"
             disabled={!isLoaded || busy}
+            onClick={() =>
+              run(async () => {
+                const flow = register ? signUp : signIn;
+                check(
+                  await flow.sso({
+                    strategy: "oauth_google",
+                    redirectUrl: teacherDestination(),
+                    redirectCallbackUrl: "/sso-callback",
+                  }),
+                );
+              })
+            }
           >
-            {busy
-              ? "Please wait…"
-              : account
-                ? register
-                  ? "Create account"
-                  : "Sign in"
-                : step === "recovery"
-                  ? "Send reset code"
-                  : step === "newPassword"
-                    ? "Save password"
-                    : "Verify code"}
+            <Image src="/googl-logo.svg" width={16} height={16} alt="" />
+            Continue with Google
           </Button>
-        </form>
-        {account ? (
-          <>
-            <div className="text-muted-foreground flex items-center gap-3 text-xs">
-              <span className="grow border-t" />
-              or
-              <span className="grow border-t" />
-            </div>
+          <p className="text-muted-foreground text-center text-sm">
+            {register ? "Already have an account?" : "New to Knowy?"}{" "}
+            <Link
+              className="text-primary font-medium underline-offset-4 hover:underline"
+              href={(register ? "/sign-in" : "/sign-up") + returnQuery}
+            >
+              {register ? "Sign in" : "Create an account"}
+            </Link>
+          </p>
+        </>
+      ) : (
+        <div className="flex flex-wrap justify-between gap-2 text-sm">
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            disabled={busy}
+            onClick={() => change("account")}
+          >
+            Back to {register ? "sign up" : "sign in"}
+          </Button>
+          {verifying && !(step === "device" && factor === "totp") && (
             <Button
-              variant="outline"
-              size="lg"
-              className="w-full"
-              disabled={!isLoaded || busy}
+              variant="link"
+              className="h-auto p-0"
+              disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const flow = register ? signUp : signIn;
-                  check(
-                    await flow.sso({
-                      strategy: "oauth_google",
-                      redirectUrl: teacherDestination(),
-                      redirectCallbackUrl: "/sso-callback",
-                    }),
-                  );
+                  await sendCode();
+                  setNotice("A new code has been sent.");
                 })
               }
             >
-              <Image src="/googl-logo.svg" width={16} height={16} alt="" />
-              Continue with Google
+              Resend code
             </Button>
-            <p className="text-muted-foreground text-center text-sm">
-              {register ? "Already have an account?" : "New to Knowy?"}{" "}
-              <Link
-                className="text-primary font-medium underline-offset-4 hover:underline"
-                href={(register ? "/sign-in" : "/sign-up") + returnQuery}
-              >
-                {register ? "Sign in" : "Create an account"}
-              </Link>
-            </p>
-          </>
-        ) : (
-          <div className="flex flex-wrap justify-between gap-2 text-sm">
-            <button disabled={busy} onClick={() => change("account")}>
-              Back to {register ? "sign up" : "sign in"}
-            </button>
-            {verifying && !(step === "device" && factor === "totp") && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await sendCode();
-                    setNotice("A new code has been sent.");
-                  })
-                }
-              >
-                Resend code
-              </button>
-            )}
-          </div>
-        )}
-      </section>
-    </main>
+          )}
+        </div>
+      )}
+    </EntryCard>
   );
 }

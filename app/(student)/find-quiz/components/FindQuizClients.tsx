@@ -2,14 +2,14 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/convex/_generated/api";
-import { Label } from "@radix-ui/react-label";
+import { Label } from "@/components/ui/label";
 import { useConvex } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useRouter } from "next/navigation";
 import React, { FormEvent, useState } from "react";
 import z from "zod";
 
-const formSchema = z.string().min(1, "please enter quiz name");
+const formSchema = z.string().min(1, "Enter a quiz name.");
 
 function FindQuizClients() {
   const [quizName, setQuizName] = useState("");
@@ -30,7 +30,9 @@ function FindQuizClients() {
     }
 
     try {
-      const isQuizExsist = await convex.query(api.quiz.FindQuiz, { quizName });
+      const isQuizExsist = await convex.query(api.quiz.FindQuiz, {
+        quizName: result.data,
+      });
       if (typeof isQuizExsist === "string") {
         setError(isQuizExsist);
         return;
@@ -38,30 +40,39 @@ function FindQuizClients() {
       navigator.push(`/${isQuizExsist._id}/student`);
     } catch (error) {
       const message =
-        error instanceof ConvexError ? error.data : "something went wrong!";
+        error instanceof ConvexError
+          ? error.data
+          : "Couldn’t find the quiz. Please try again.";
       setError(message);
     } finally {
       setIsLoading(false);
     }
   };
   return (
-    <form action="submit" onSubmit={onSubmit} className="mx-3">
-      <Label htmlFor="quizName">Quiz Name</Label>
-      <Input
-        value={quizName}
-        id="quizName"
-        type="text"
-        placeholder="Enter Quiz Name"
-        onChange={(e) => setQuizName(e.target.value)}
-      />
-      <p className="text-red-700">{error && error}</p>
-      <Button
-        disabled={isLoading || !quizName}
-        type="submit"
-        className="mt-8 w-full"
-      >
-        {" "}
-        {isLoading ? "Loading..." : "Find Quiz"}
+    <form onSubmit={onSubmit} className="grid gap-5">
+      <div className="grid gap-2">
+        <Label htmlFor="quizName">Quiz name</Label>
+        <Input
+          value={quizName}
+          id="quizName"
+          type="text"
+          required
+          aria-invalid={!!error}
+          aria-describedby={error ? "entry-error" : undefined}
+          placeholder="Quiz name"
+          onChange={(e) => {
+            setError("");
+            setQuizName(e.target.value);
+          }}
+        />
+        {error && (
+          <p id="entry-error" role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        )}
+      </div>
+      <Button disabled={isLoading || !quizName.trim()} type="submit" size="lg">
+        {isLoading ? "Searching…" : "Find quiz"}
       </Button>
     </form>
   );

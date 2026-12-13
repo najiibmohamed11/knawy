@@ -31,6 +31,12 @@ export default defineSchema({
       awaySeconds: v.optional(v.number()),
       aiPrevention: v.boolean(),
       randomizingQuestions: v.boolean(),
+      requireFullscreen: v.optional(v.boolean()),
+      blockSplitScreen: v.optional(v.boolean()),
+      shuffleOptions: v.optional(v.boolean()),
+      singleSessionLock: v.optional(v.boolean()),
+      questionTimeLimitSeconds: v.optional(v.number()),
+      violationLimit: v.optional(v.number()),
     }),
     numberOfQuestions: v.number(),
     teacher: v.optional(
@@ -59,12 +65,20 @@ export default defineSchema({
     awaySince: v.optional(v.number()),
     awayDeadline: v.optional(v.number()),
     closedReason: v.optional(
-      v.union(v.literal("departures"), v.literal("awayTime")),
+      v.union(
+        v.literal("departures"),
+        v.literal("awayTime"),
+        v.literal("violations"),
+        v.literal("teacher"),
+      ),
     ),
     admissionDenied: v.optional(v.boolean()),
     uniqueId: v.optional(v.string()),
     secondaryIdentifier: v.optional(v.string()),
     completedQuestions: v.number(),
+    activeSessionId: v.optional(v.string()),
+    sessionClaimedAt: v.optional(v.number()),
+    violationCount: v.optional(v.number()),
   })
     .index("by_quiz", ["quizId"])
     .index("by_uniqueId", ["uniqueId", "quizId"]),
@@ -78,9 +92,39 @@ export default defineSchema({
       v.literal("incorrect"),
       v.literal("waiting"),
     ),
+    timeSpentMs: v.optional(v.number()),
+    pasteAttempts: v.optional(v.number()),
+    keystrokes: v.optional(v.number()),
+    suspiciousPasteBurst: v.optional(v.boolean()),
+    timedOut: v.optional(v.boolean()),
   })
     .index("by_quiz", ["quizId"])
     .index("by_student_and_quiz", ["studentId", "quizId"])
     .index("by_question", ["questionId"])
     .index("by_student", ["studentId"]),
+  proctoringEvents: defineTable({
+    quizId: v.id("quizzes"),
+    studentId: v.id("students"),
+    questionId: v.optional(v.id("questions")),
+    type: v.union(
+      v.literal("tab_switch"),
+      v.literal("window_blur"),
+      v.literal("fullscreen_exit"),
+      v.literal("split_screen"),
+      v.literal("copy_attempt"),
+      v.literal("cut_attempt"),
+      v.literal("paste_attempt"),
+      v.literal("context_menu"),
+      v.literal("drag_drop"),
+      v.literal("shortcut_blocked"),
+      v.literal("devtools_shortcut"),
+      v.literal("duplicate_session"),
+      v.literal("paste_burst"),
+    ),
+    detail: v.optional(v.string()),
+    durationMs: v.optional(v.number()),
+    timestamp: v.number(),
+  })
+    .index("by_quiz", ["quizId"])
+    .index("by_student_and_quiz", ["studentId", "quizId"]),
 });

@@ -1,3 +1,4 @@
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import React, { ChangeEvent, FormEvent, useState } from "react";
@@ -39,13 +40,15 @@ function TrueFalse() {
       return;
     }
 
+    setError("");
+    setIsLoading(true);
     const creatingPromise = createTrueFalseQuestion({
       ...form,
       quizId: quizId as Id<"quizzes">,
     });
 
     toast.promise(creatingPromise, {
-      loading: "Loading....",
+      loading: "Adding question…",
       success: () => {
         setForm({
           question: "",
@@ -53,26 +56,31 @@ function TrueFalse() {
           questionType: "True/False",
         });
         setIsLoading(false);
-        return "created successfuly";
+        return "Question added.";
       },
-      error: () => {
+      error: (e) => {
         setIsLoading(false);
         const errorMessage =
-          e instanceof ConvexError ? e.data : "something went wrong";
+          e instanceof ConvexError
+            ? e.data
+            : "Couldn’t save the question. Please try again.";
         setError(errorMessage);
-        return "Error";
+        return errorMessage;
       },
     });
   };
   return (
     <form onSubmit={handleSubmit} className="grid gap-4">
       <Textarea
+        aria-label="Question"
         value={form.question}
-        placeholder="enter her question that you want "
+        placeholder="Enter your question"
         onChange={questionOnchange}
       />
       <div className="grid gap-3">
         <RadioGroup
+          aria-label="Correct answer"
+          className="grid-cols-2"
           value={form.correctAnswerIndex?.toString() ?? ""}
           onValueChange={(value) =>
             setForm((prev) => {
@@ -83,25 +91,26 @@ function TrueFalse() {
             })
           }
         >
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="0" className="border-black" />
-            <Button type="button" variant="outline">
-              True
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <RadioGroupItem value="1" className="border-black" />
-            <Button type="button" variant="outline">
-              False
-            </Button>
-          </div>
+          {["True", "False"].map((label, i) => (
+            <Label
+              key={label}
+              htmlFor={label}
+              className="has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 cursor-pointer rounded-md border p-3"
+            >
+              <RadioGroupItem id={label} value={String(i)} />
+              {label}
+            </Label>
+          ))}
         </RadioGroup>
       </div>
-      <em className="text-center text-red-500">{error && error}</em>
+      {error && (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      )}
 
       <Button disabled={isLoading} type="submit">
-        {isLoading ? "Adding....." : "Add Question"}
+        {isLoading ? "Adding…" : "Add question"}
       </Button>
     </form>
   );

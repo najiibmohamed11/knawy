@@ -9,7 +9,9 @@ import Settings from "./Settings";
 import { Preloaded, useConvexAuth, usePreloadedQuery } from "convex/react";
 import Invalid from "@/app/components/Invalid";
 import UnAuthanticated from "@/app/components/UnAuthanticated";
-import Back from "./Back";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 interface reactivePartProp {
   preloadQuizDetails: Preloaded<typeof api.quiz.getQuizDetails>;
   students: Preloaded<typeof api.student.getAllStudentsInRoom>;
@@ -34,49 +36,47 @@ function ReactivePart(propert: reactivePartProp) {
 
   return (
     <>
-      <header className="mt-8 flex flex-col gap-3">
-        <Back />
-      </header>
-      <h1 className="mx-5 text-2xl font-bold">{quizDetails?.quizInfo.name}</h1>
-      {/* upper part of the quiz */}
+      <Button
+        asChild
+        size="sm"
+        variant="ghost"
+        className="text-muted-foreground mb-3 -ml-2"
+      >
+        <Link href="/teacher">
+          <ArrowLeft /> My quizzes
+        </Link>
+      </Button>
+      <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+        {quizDetails.quizInfo.name}
+      </h1>
       <UpperCard
-        quizDetails={quizDetails?.quizInfo}
-        studnetsLength={quizDetails.students}
+        quizDetails={quizDetails.quizInfo}
+        studentsLength={quizDetails.students}
         questionLength={quizDetails.questions.length}
-        quizId={propert.quizId}
       />
-
-      {/* middle part or tabs */}
-      <div className="mt-10">
-        <Tabs defaultValue="answers">
-          <div className="flex justify-between">
-            <TabsList>
-              <TabsTrigger value="answers">Student Answers</TabsTrigger>
-              <TabsTrigger value="questions">Questions</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-            </TabsList>
-          </div>
-          {/* lower part displays wich tab did you sellect */}
-          <TabsContent value="answers">
-            {/* first tab is ansers or contains answer of all student in quiz */}
-            <StudentPerformance
-              restriction={quizDetails.quizInfo.restriction}
-              questions={quizDetails.questions}
-              students={students}
-              quizId={propert.quizId}
-            />
-          </TabsContent>
-          {/* second tab is question lis and where you can add new questions  */}
-          <TabsContent value="questions">
-            <QuestionsList questions={quizDetails.questions} />
-          </TabsContent>
-
-          {/* lastly we have settings  */}
-          <TabsContent value="settings">
-            <Settings settings={quizDetails.quizInfo.settings} />
-          </TabsContent>
-        </Tabs>
-      </div>
+      <Tabs defaultValue="answers" className="mt-6 gap-4">
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="answers">
+            <span className="hidden sm:inline">Student</span> Answers
+          </TabsTrigger>
+          <TabsTrigger value="questions">Questions</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
+        </TabsList>
+        <TabsContent value="answers">
+          <StudentPerformance
+            restriction={quizDetails.quizInfo.restriction}
+            questions={quizDetails.questions}
+            students={students}
+            quizId={propert.quizId}
+          />
+        </TabsContent>
+        <TabsContent value="questions">
+          <QuestionsList questions={quizDetails.questions} />
+        </TabsContent>
+        <TabsContent value="settings">
+          <Settings settings={quizDetails.quizInfo.settings} />
+        </TabsContent>
+      </Tabs>
     </>
   );
 }

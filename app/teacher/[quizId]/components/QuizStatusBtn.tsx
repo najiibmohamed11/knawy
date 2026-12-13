@@ -1,126 +1,134 @@
 "use client";
 
+import { useState, useEffect } from "react";
+import { useMutation } from "convex/react";
+import { Clock, Pause, Play, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { DurationPicker } from "@/components/ui/duration-picker";
-import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
-import { useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
-import { Pause, Play, RotateCcw } from "lucide-react";
-import { useRouter } from "next/navigation";
-import React, { useState } from "react";
-interface QuizStatusBtnProp {
-  quizStatus: "active" | "pause";
-  remainingTime: number;
-  duration: number;
-  expiresAt: number;
-  quizId: string;
+
+function formatTime(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  return [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
 }
-function QuizStatusBtn({
-  quizStatus,
-  remainingTime,
-  duration,
-  expiresAt,
-  quizId,
-}: QuizStatusBtnProp) {
-  const changeRoomStatus = useMutation(api.quiz.changeQuizStatus);
-  const restartQuiz = useMutation(api.quiz.restartEndedQuiz);
-  const [durationState, setDuration] = useState<number>(0);
-  const [isloading, setIsloading] = useState(false);
-  const [error, setErorr] = useState("");
-  const navigator = useRouter();
 
-  const handleRoomStatusChange = async () => {
-    try {
-      await changeRoomStatus({ quizId: quizId as string });
-    } catch (e) {
-      if (e instanceof ConvexError) {
-        navigator.push("/teacher");
-      }
-      console.log(e);
+export default function QuizStatusBtn({ quiz }: { quiz: Doc<"quizzes"> }) {
+  const changeStatus = useMutation(api.quiz.changeQuizStatus);
+  const restart = useMutation(api.quiz.restartEndedQuiz);
+  const [duration, setDuration] = useState(quiz.duration);
+  const [pending, setPending] = useState(false);
+  const [remaining, setRemaining] = useState(quiz.remainingTime);
+  const { expiresAt, remainingTime, status } = quiz;
+  const active = status === "active";
+
+  useEffect(() => {
+    if (!active || !expiresAt) {
+      setRemaining(remainingTime);
+      return;
     }
-  };
-  const handleRestart = async () => {
+    const tick = () => {
+      const time = Math.max(0, expiresAt - Date.now());
+      setRemaining(time);
+      if (!time) clearInterval(interval);
+    };
+    const interval = setInterval(tick, 1000);
+    tick();
+    return () => clearInterval(interval);
+  }, [active, expiresAt, remainingTime]);
+
+  const ended = quiz.duration > 0 && remaining === 0;
+  async function update() {
+    if (pending) return;
+    setPending(true);
     try {
-      setIsloading(true);
-      await restartQuiz({
-        duration: durationState,
-        quizId: quizId as Id<"quizzes">,
-      });
-    } catch (e) {
-      console.log(e);
-      setErorr("some thing went wrong");
-      if (e instanceof ConvexError) {
-        navigator.push("/teacher");
-      }
+      if (ended) await restart({ quizId: quiz._id, duration });
+      else await changeStatus({ quizId: quiz._id });
+    } catch {
+      toast.error("Couldn’t update the quiz. Please try again.");
     } finally {
-      setIsloading(false);
+      setPending(false);
     }
-  };
-
-  const isExpired = expiresAt && Date.now() > expiresAt;
-
-  if (
-    (isExpired && duration && quizStatus === "active") ||
-    (quizStatus === "pause" && !remainingTime && duration)
-  ) {
-    return (
-      <Dialog>
-        <DialogTrigger asChild>
-          <Button className="mr-9 w-60 cursor-pointer">
-            <RotateCcw />
-            Replay
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle className="cursor-pointer dark:text-[#A5D6A7]">
-              Creare Room
-            </DialogTitle>
-          </DialogHeader>
-          <DurationPicker value={durationState} onChange={setDuration} />
-          <DialogFooter>
-            <Button
-              disabled={isloading}
-              type="submit"
-              onClick={handleRestart}
-              className="cursor-pointer bg-[#255026] hover:bg-[#255026] dark:bg-[#A5D6A7] dark:text-black"
-            >
-              {isloading ? "creating...." : "Create"}
-            </Button>
-          </DialogFooter>
-          <div className="text-center text-red-500">{error}</div>
-        </DialogContent>
-      </Dialog>
-    );
   }
+
   return (
-    <Button
-      className="mr-9 w-60 cursor-pointer"
-      variant={`${quizStatus === "active" ? "outline" : "default"}`}
-      onClick={handleRoomStatusChange}
-    >
-      {quizStatus === "active" ? (
-        <>
-          <Pause className="" />
-          pause
-        </>
+    <div className="flex flex-wrap items-center gap-3">
+      {ended ? (
+        <Dialog
+          onOpenChange={(open) => {
+            if (open) setDuration(quiz.duration);
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button>
+              <RotateCcw /> Restart quiz
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Restart quiz</DialogTitle>
+              <DialogDescription>
+                Choose a time limit for the next run.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              className="grid gap-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void update();
+              }}
+            >
+              <DurationPicker value={duration} onChange={setDuration} />
+              <DialogFooter>
+                <Button disabled={pending} type="submit">
+                  {pending ? "Restarting…" : "Restart quiz"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       ) : (
-        <>
-          <Play />
-          active
-        </>
+        <Button
+          disabled={pending}
+          variant={active ? "outline" : "default"}
+          onClick={update}
+        >
+          {active ? (
+            <>
+              <Pause /> Pause quiz
+            </>
+          ) : (
+            <>
+              <Play />{" "}
+              {remaining < quiz.duration ? "Resume quiz" : "Start quiz"}
+            </>
+          )}
+        </Button>
       )}
-    </Button>
+      <span className="text-muted-foreground flex items-center gap-2 text-sm tabular-nums">
+        <Clock className="size-4" />
+        {!quiz.duration
+          ? "No time limit"
+          : ended
+            ? "Time’s up"
+            : formatTime(remaining)}
+      </span>
+    </div>
   );
 }
-
-export default QuizStatusBtn;

@@ -1,19 +1,13 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import EntryCard from "@/app/components/EntryCard";
 import FindQuizClients from "./components/FindQuizClients";
 
-function FindQuiz() {
+export default function FindQuiz() {
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <Card className="w-92">
-        <CardHeader>
-          <h1 className="text-center font-bold">Quiz Details</h1>
-        </CardHeader>
-        <CardContent className="">
-          <FindQuizClients />
-        </CardContent>
-      </Card>
-    </div>
+    <EntryCard
+      title="Find a quiz"
+      description="Enter the quiz name your teacher gave you."
+    >
+      <FindQuizClients />
+    </EntryCard>
   );
 }
-
-export default FindQuiz;

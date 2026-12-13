@@ -1,38 +1,26 @@
 import { FileWarning } from "lucide-react";
 import Link from "next/link";
-import React from "react";
-
-interface InvalidProps {
-  title?: string;
-  message?: string;
-}
+import { Button } from "@/components/ui/button";
 
 export default function Invalid({
-  title = "Invalid Quiz",
-  message = "This quiz does not exist or is no longer available.",
-}: InvalidProps) {
+  title = "Quiz unavailable",
+  message = "This quiz doesn’t exist or is no longer available.",
+  href = "/",
+  action = "Back to home",
+}: {
+  title?: string;
+  message?: string;
+  href?: string;
+  action?: string;
+}) {
   return (
-    <div className="flex min-h-[100vh] flex-col items-center justify-center px-6 text-center">
-      {/* Icon */}
-      <div className="mb-4 rounded-full bg-[hsl(var(--primary))]/10 p-4 text-[hsl(var(--primary))]">
-        <FileWarning className="h-10 w-10" />
-      </div>
-
-      {/* Text */}
-      <h2 className="text-2xl font-semibold text-[hsl(var(--foreground))]">
-        {title}
-      </h2>
-      <p className="mt-2 max-w-sm text-[hsl(var(--muted-foreground))]">
-        {message}
-      </p>
-
-      {/* Optional CTA */}
-      <Link
-        href="/"
-        className="bg-primary text-background mt-6 rounded-sm px-15 py-2.5 transition hover:opacity-90"
-      >
-        Refresh
-      </Link>
+    <div className="flex min-h-[75dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+      <FileWarning className="text-primary size-9" />
+      <h2 className="text-2xl font-semibold">{title}</h2>
+      <p className="text-muted-foreground max-w-sm">{message}</p>
+      <Button asChild className="mt-3">
+        <Link href={href}>{action}</Link>
+      </Button>
     </div>
   );
 }

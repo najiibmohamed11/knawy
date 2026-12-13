@@ -1,28 +1,35 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { ConvexError } from "convex/values";
-import { useRouter } from "next/navigation";
-import React from "react";
 
-function Error({ error }: { error: Error & { digest?: string } }) {
-  const navigator = useRouter(); // ✅ always runs, top-level
-
-  if (error instanceof ConvexError) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-2xl">
-        <h1>⚠️ {error.data}</h1>
-        <Button onClick={() => navigator.push("/sign-in")}>sign in</Button>
-      </div>
-    );
-  }
+export default function TeacherError({ reset }: { reset: () => void }) {
+  const dashboard = usePathname() === "/teacher";
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center">
-      <h1>⚠️ an unexpected error happened</h1>
-      <Button onClick={() => navigator.push("/")}>refresh</Button>
+    <div className="mx-auto grid max-w-md gap-4 py-12">
+      <Alert variant="destructive">
+        <AlertCircle />
+        <AlertTitle>
+          {dashboard ? "Couldn’t load your quizzes" : "Couldn’t open this quiz"}
+        </AlertTitle>
+        <AlertDescription>
+          {dashboard
+            ? "Try again or sign in to refresh your session."
+            : "Try again or choose another quiz from your dashboard."}
+        </AlertDescription>
+      </Alert>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={reset}>Try again</Button>
+        <Button variant="outline" asChild>
+          <Link href={dashboard ? "/sign-in" : "/teacher"}>
+            {dashboard ? "Sign in" : "My quizzes"}
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }
-
-export default Error;

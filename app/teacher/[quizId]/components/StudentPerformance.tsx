@@ -1,11 +1,12 @@
 "use client";
 
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Table,
   TableBody,
@@ -14,338 +15,250 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { api } from "@/convex/_generated/api";
-import { Id, Doc } from "@/convex/_generated/dataModel";
-import {
-  CheckCircle,
-  CircleX,
-  EllipsisVertical,
-  Eye,
-  TriangleAlert,
-} from "lucide-react";
-import LockRoom from "./LockQuizModal";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { CheckCircle, CircleX, Clock, ChevronDown } from "lucide-react";
+import LockQuizModal from "./LockQuizModal";
 import UnlockQuiz from "./UnlockQuiz";
-import { FunctionReturnType } from "convex/server";
-import StudentPerformanceLoading from "./StudentPerformanceLoading";
-import InValidQuiz from "./InValidQuiz";
 import AddQuestion from "./AddQuestion";
-import HoverAnswer from "./HoverAnswer";
+import GradeAnswer from "./GradeAnswer";
+import ProctoringTimelineDialog from "./ProctoringTimelineDialog";
 
-type question = {
-  _id: Id<"questions">;
-  _creationTime: number;
-  options?: string[] | undefined;
-  correctAnswerIndex?: number | undefined;
-  answer?: string | undefined;
-  quizId: Id<"quizzes">;
-  question: string;
-  questionType: "MCQ" | "True/False" | "Short Answer";
+type Student = Doc<"students"> & {
+  answers: Doc<"answers">[];
+  events?: Doc<"proctoringEvents">[];
 };
 
-type answers = {
-  _id: Id<"answers">;
-  _creationTime: number;
-  quizId: Id<"quizzes">;
-  answer: string | number;
-  studentId: Id<"students">;
-  questionId: Id<"questions">;
-  decision: "correct" | "incorrect" | "waiting";
-};
-
-interface studentPerformanceProps {
-  restriction:
-    | {
-        otherColumn?: string | undefined;
-        uniqueColumn: string;
-      }
-    | undefined;
-
-  questions: Doc<"questions">[];
-  students: FunctionReturnType<typeof api.student.getAllStudentsInRoom>;
-  quizId: string;
-}
-function StudentPerformance({
+export default function StudentPerformance({
   restriction,
   questions,
   students,
   quizId,
-}: studentPerformanceProps) {
-  if (!questions || !students) {
-    return <StudentPerformanceLoading />;
-  }
-
-  if (typeof questions === "string" || typeof students === "string") {
-    return <InValidQuiz />;
-  }
-
-  const admissionControls = (
-    <div className="flex flex-wrap gap-2">
-      <LockRoom
-        quizId={quizId}
-        students={students}
-        column={restriction?.uniqueColumn}
-      />
-      {restriction && (
-        <UnlockQuiz quizId={quizId} studentsLength={students.length} />
-      )}
-    </div>
-  );
-  if (questions.length === 0) {
-    return (
-      <Card className="flex flex-col items-center justify-center space-y-2 p-10 text-center">
-        <TriangleAlert className="h-10 w-10 text-yellow-500" />
-        <h2 className="text-lg font-semibold">No Questions Available</h2>
-        <p className="text-muted-foreground text-sm">
-          This quiz doesn’t have any questions yet. Add questions to view
-          student performance.
-        </p>
-        <AddQuestion />
-        {admissionControls}
-      </Card>
-    );
-  }
-  const formatStudentAnswers = (
-    question: question,
-    answer: string | number | undefined,
-    decision: "correct" | "incorrect" | "waiting" | undefined,
-  ) => {
-    //if there is no answer for this question return --
-    if (answer === undefined || !decision) return "---";
-
-    //if answer there options in question and answers are number it is mcq
-    const decisionIcon =
-      decision === "correct" ? (
-        <CheckCircle className="h-4 w-4 text-green-600" />
-      ) : decision === "incorrect" ? (
-        <CircleX className="h-4 w-4 text-red-600" />
-      ) : (
-        <EllipsisVertical className="text-yellow-500" />
-      );
-    if (question.options && typeof answer === "number") {
-      return (
-        <div className="flex items-center justify-center gap-2">
-          {decisionIcon}
-          {String.fromCharCode(answer + 65)}
-        </div>
-      );
-    }
-    //if answer is number only and there is no options in this question it is true/false
-    if (typeof answer === "number") {
-      return (
-        <div className="flex items-center justify-center gap-2">
-          {decisionIcon}
-          {answer === 0 ? "True" : "False"}
-        </div>
-      );
-    }
-    //if answer is not one of the above it is short answer so return answer we cant notice if it is correct or incorrect
-    return (
-      <>
-        {decisionIcon}
-        <p className="w-full truncate px-2 text-center">{answer}</p>
-      </>
-    );
-  };
-
-  const calculateStudentsScore = (answers: answers[]) => {
-    let correctAnswerCount = 0;
-    // if(answer.length>questions.length){
-    //   return "---"
-    // }
-    questions.map((question) => {
-      const answerOfthisQuestion = answers.find(
-        (answer) => answer.questionId === question._id,
-      );
-
-      if (!answerOfthisQuestion) {
-        return;
-      }
-      if (answerOfthisQuestion.decision === "correct") {
-        correctAnswerCount++;
-      }
-    });
-    return `${((correctAnswerCount / questions.length) * 100).toFixed(0)}%`;
-  };
-
-  const formatCorrectAnswer = (question: question) => {
-    if (question.options && question.correctAnswerIndex != undefined) {
-      return (
-        <>
-          <div className="text-muted-foreground flex gap-2 text-xs">
-            <CheckCircle className="h-4 w-4 text-green-600" />
-            <h1 className="font-bold">
-              {String.fromCharCode(question.correctAnswerIndex + 65)})
-            </h1>
-            {question.options[question.correctAnswerIndex]}
-          </div>
-        </>
-      );
-    }
-
-    if (question.correctAnswerIndex != undefined) {
-      return (
-        <div className="text-muted-foreground flex gap-4 text-xs">
-          <CheckCircle className="h-4 w-4 text-green-600" />
-          {question.correctAnswerIndex === 0 ? "True" : "False"}
-        </div>
-      );
-    }
-
-    if (question.answer) {
-      return (
-        <div className="text-muted-foreground flex gap-4 text-xs">
-          <CheckCircle className="h-4 w-4 text-green-600" />
-          {question.answer}
-        </div>
-      );
-    }
-  };
-
+}: {
+  restriction: Doc<"quizzes">["restriction"];
+  questions: Doc<"questions">[];
+  students: Student[];
+  quizId: string;
+}) {
   return (
     <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-medium">Student Performance</h1>
-          {admissionControls}
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle>Student performance</CardTitle>
+        <div className="flex flex-wrap gap-2">
+          <LockQuizModal
+            quizId={quizId}
+            students={students}
+            column={restriction?.uniqueColumn}
+          />
+          {restriction && (
+            <UnlockQuiz quizId={quizId} studentsLength={students.length} />
+          )}
         </div>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader className="p-20">
-            <TableRow className="hover:bg-transparent">
-              {!restriction ? (
-                <TableHead>Name</TableHead>
-              ) : (
-                <>
-                  <TableHead>{restriction.uniqueColumn}</TableHead>
-                  {restriction.otherColumn && (
-                    <TableHead>{restriction.otherColumn}</TableHead>
-                  )}
-                </>
-              )}
-              <TableHead>Score</TableHead>
-              <TableHead>Times left quiz</TableHead>
-              {questions.map((question) => {
-                return (
-                  <HoverCard key={question._id}>
-                    <HoverCardTrigger asChild>
-                      <TableHead key={question._id}>
-                        <div
-                          className={`${
-                            question.questionType === "MCQ"
-                              ? "bg-[#E6F0FF] text-[#0A3D91] hover:bg-[#D6E5FF] dark:bg-[#0B1E3A] dark:text-[#AFCBFF] dark:hover:bg-[#102B55]"
-                              : question.questionType === "Short Answer"
-                                ? "bg-[#FFF3E0] text-[#9A4A00] hover:bg-[#FFE6BF] dark:bg-[#2B1A00] dark:text-[#FFD7A3] dark:hover:bg-[#3B2608]"
-                                : "bg-[#FDE8E8] text-[#8B1E1E] hover:bg-[#F9D6D6] dark:bg-[#2A0E0E] dark:text-[#FFB3B3] dark:hover:bg-[#3C1616]"
-                          } mb-2 flex h-10 w-24 cursor-pointer flex-col items-center justify-center rounded-sm transition-colors`}
+        {!questions.length ? (
+          <div className="flex flex-col items-center gap-4 py-8 text-center">
+            <p className="text-muted-foreground text-sm">
+              Add a question to start collecting answers.
+            </p>
+            <AddQuestion />
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>{restriction?.uniqueColumn ?? "Name"}</TableHead>
+                {restriction?.otherColumn && (
+                  <TableHead>{restriction.otherColumn}</TableHead>
+                )}
+                <TableHead>Score</TableHead>
+                <TableHead>Integrity</TableHead>
+                <TableHead>Departures</TableHead>
+                {questions.map((question, index) => (
+                  <TableHead key={question._id} className="pb-2 text-center">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Question ${index + 1}: ${question.question}`}
                         >
-                          <div className="w-full truncate px-2 text-center">
-                            {question.question}
-                          </div>
-                          <Eye size={12} />
-                        </div>
-                      </TableHead>
-                    </HoverCardTrigger>
-                    <HoverCardContent
-                      className={`w-86 break-words ${
-                        question.questionType === "MCQ"
-                          ? "bg-[#E6F0FF] text-[#0A3D91] hover:bg-[#D6E5FF] dark:bg-[#0B1E3A] dark:text-[#AFCBFF] dark:hover:bg-[#102B55]"
-                          : question.questionType === "Short Answer"
-                            ? "bg-[#FFF3E0] text-[#9A4A00] hover:bg-[#FFE6BF] dark:bg-[#2B1A00] dark:text-[#FFD7A3] dark:hover:bg-[#3B2608]"
-                            : "bg-[#FDE8E8] text-[#8B1E1E] hover:bg-[#F9D6D6] dark:bg-[#2A0E0E] dark:text-[#FFB3B3] dark:hover:bg-[#3C1616]"
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <p className="text-sm">{question.question}</p>
-                        {formatCorrectAnswer(question)}
+                          Q{index + 1} <ChevronDown />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        collisionPadding={12}
+                        className="max-h-80 max-w-[calc(100vw-1.5rem)] space-y-2 overflow-auto text-sm wrap-anywhere"
+                      >
+                        <p className="text-muted-foreground text-xs">
+                          {question.questionType}
+                        </p>
+                        <p className="font-medium">{question.question}</p>
+                        {question.correctAnswerIndex != null ? (
+                          <p className="text-primary">
+                            Correct answer:{" "}
+                            {question.options &&
+                              String.fromCharCode(
+                                65 + question.correctAnswerIndex,
+                              ) + ". "}
+                            {
+                              (question.options ?? ["True", "False"])[
+                                question.correctAnswerIndex
+                              ]
+                            }
+                          </p>
+                        ) : (
+                          question.answer && (
+                            <p className="text-primary">
+                              Answer: {question.answer}
+                            </p>
+                          )
+                        )}
+                      </PopoverContent>
+                    </Popover>
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {!students.length && (
+                <TableRow>
+                  <TableCell
+                    className="text-muted-foreground h-24 text-center"
+                    colSpan={
+                      questions.length + (restriction?.otherColumn ? 5 : 4)
+                    }
+                  >
+                    No students have joined yet.
+                  </TableCell>
+                </TableRow>
+              )}
+              {students.map((student) => {
+                const answers = new Map(
+                  student.answers.map((answer) => [answer.questionId, answer]),
+                );
+                const correct = questions.filter(
+                  (q) => answers.get(q._id)?.decision === "correct",
+                ).length;
+                return (
+                  <TableRow key={student._id}>
+                    <TableCell className="font-medium">
+                      {restriction
+                        ? student.uniqueId || "—"
+                        : student.name ||
+                          student.secondaryIdentifier ||
+                          student.uniqueId ||
+                          "—"}
+                    </TableCell>
+                    {restriction?.otherColumn && (
+                      <TableCell>
+                        {student.secondaryIdentifier || "—"}
+                      </TableCell>
+                    )}
+                    <TableCell>
+                      {Math.round((correct / questions.length) * 100)}%
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <ProctoringTimelineDialog
+                          quizId={quizId as Id<"quizzes">}
+                          student={student}
+                          studentLabel={
+                            restriction
+                              ? student.uniqueId || "Student"
+                              : student.name ||
+                                student.secondaryIdentifier ||
+                                student.uniqueId ||
+                                "Student"
+                          }
+                        />
+                        {student.awaySince !== undefined && (
+                          <span className="text-destructive text-xs font-medium">
+                            Away now
+                          </span>
+                        )}
                       </div>
-                    </HoverCardContent>
-                  </HoverCard>
+                    </TableCell>
+                    <TableCell>
+                      {student.departures ?? 0}
+                      {student.closedReason && (
+                        <span className="text-destructive block text-xs">
+                          Closed ·{" "}
+                          {student.closedReason === "departures"
+                            ? "departure limit"
+                            : student.closedReason === "awayTime"
+                              ? "time away"
+                              : student.closedReason === "violations"
+                                ? "integrity violations"
+                                : "teacher"}
+                        </span>
+                      )}
+                    </TableCell>
+                    {questions.map((question) => (
+                      <TableCell key={question._id} className="text-center">
+                        <StudentAnswer
+                          question={question}
+                          answer={answers.get(question._id)}
+                        />
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 );
               })}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {students.map((student) => {
-              return (
-                <TableRow key={student._id}>
-                  {!restriction ? (
-                    <TableCell>
-                      {student.name ||
-                        student.secondaryIdentifier ||
-                        student.uniqueId ||
-                        "......."}
-                    </TableCell>
-                  ) : (
-                    <>
-                      <TableCell>{student.uniqueId || ".........."}</TableCell>
-                      {restriction.otherColumn && (
-                        <TableCell>
-                          {student.secondaryIdentifier || "------"}
-                        </TableCell>
-                      )}
-                    </>
-                  )}
-                  <TableCell>
-                    {calculateStudentsScore(student.answers)}
-                  </TableCell>
-                  <TableCell>
-                    <span>{student.departures ?? 0}</span>
-                    {student.closedReason && (
-                      <span className="text-destructive block text-xs">
-                        Closed ·{" "}
-                        {student.closedReason === "departures"
-                          ? "departure limit"
-                          : "time away"}
-                      </span>
-                    )}
-                  </TableCell>
-                  {questions.map((question) => {
-                    const answerOfThisQuestion = student.answers.find(
-                      (answer) => answer.questionId === question._id,
-                    );
-
-                    return (
-                      <TableCell className="text-center" key={question._id}>
-                        {question.questionType != "Short Answer" ? (
-                          <div className="dark:bg-border flex h-10 w-24 items-center justify-center rounded-md bg-gray-200">
-                            {formatStudentAnswers(
-                              question,
-                              answerOfThisQuestion?.answer,
-                              answerOfThisQuestion?.decision,
-                            )}
-                          </div>
-                        ) : (
-                          <HoverCard>
-                            <HoverCardTrigger asChild>
-                              <div className="dark:bg-border flex h-10 w-24 items-center justify-center rounded-md bg-gray-200 p-1">
-                                {formatStudentAnswers(
-                                  question,
-                                  answerOfThisQuestion?.answer,
-                                  answerOfThisQuestion?.decision,
-                                )}
-                              </div>
-                            </HoverCardTrigger>
-                            {answerOfThisQuestion?.answer !== undefined && (
-                              <HoverAnswer
-                                answer={answerOfThisQuestion?.answer}
-                                decision={answerOfThisQuestion.decision}
-                                answerId={answerOfThisQuestion._id}
-                              />
-                            )}
-                          </HoverCard>
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );
 }
 
-export default StudentPerformance;
+function StudentAnswer({
+  question,
+  answer,
+}: {
+  question: Doc<"questions">;
+  answer?: Doc<"answers">;
+}) {
+  if (!answer) return <span className="text-muted-foreground">—</span>;
+  const value = answer.answer;
+  const label =
+    typeof value === "string"
+      ? value || (answer.timedOut ? "Timed out" : "—")
+      : value < 0
+        ? "Timed out"
+        : question.options
+          ? String.fromCharCode(65 + value)
+          : value === 0
+            ? "True"
+            : "False";
+  const icon =
+    answer.decision === "correct" ? (
+      <CheckCircle className="text-primary size-4 shrink-0" />
+    ) : answer.decision === "incorrect" ? (
+      <CircleX className="text-destructive size-4 shrink-0" />
+    ) : (
+      <Clock className="text-muted-foreground size-4 shrink-0" />
+    );
+  const content = (
+    <>
+      {icon}
+      <span className="sr-only">{answer.decision}</span>
+      <span className="max-w-24 truncate">{label}</span>
+    </>
+  );
+
+  if (question.questionType !== "Short Answer")
+    return <span className="inline-flex items-center gap-2">{content}</span>;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm">
+          <span className="sr-only">Review answer</span>
+          {content}
+        </Button>
+      </PopoverTrigger>
+      <GradeAnswer answer={answer} />
+    </Popover>
+  );
+}

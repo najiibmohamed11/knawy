@@ -9,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function QuizSkeleton() {
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <Card className="w-2xl space-y-4 p-4">
+    <div className="flex min-h-dvh items-center justify-center px-4 py-8">
+      <Card className="w-full max-w-2xl min-w-0">
         <CardHeader className="flex justify-between">
           <Skeleton className="h-6 w-32 rounded-md" />
           <Skeleton className="h-6 w-16 rounded-md" />

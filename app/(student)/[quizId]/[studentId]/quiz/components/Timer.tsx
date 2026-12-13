@@ -20,7 +20,7 @@ function Timer({
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [expiresAt]);
+  }, [expiresAt, setIsTimerEnd]);
 
   const formatTimer = (timer: number) => {
     const minutes = Math.floor(timer / 60000);
@@ -35,7 +35,9 @@ function Timer({
   };
   return (
     <div>
-      <Badge>{formatTimer(timer)}</Badge>
+      <Badge className="tabular-nums" variant="secondary">
+        {formatTimer(timer)}
+      </Badge>
     </div>
   );
 }

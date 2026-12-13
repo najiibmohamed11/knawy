@@ -42,7 +42,7 @@ export const createQuestion = mutation({
     });
     const quiz = await ctx.db.get(args.quizId);
     await ctx.db.patch(args.quizId, {
-      numberOfQuestions: quiz?.numberOfQuestions,
+      numberOfQuestions: (quiz?.numberOfQuestions ?? 0) + 1,
     });
     return id;
   },
@@ -50,13 +50,23 @@ export const createQuestion = mutation({
 
 export const getRoomeQuestions = query({
   args: { quizId: v.string() },
-  handler: (ctx, arg) => {
+  handler: async (ctx, arg) => {
+    const user = await ctx.auth.getUserIdentity();
+    if (!user?.subject) {
+      return "not authenticated";
+    }
     const quizId = ctx.db.normalizeId("quizzes", arg.quizId);
     if (!quizId) {
       return "invalid quiz id";
     }
+    const quiz = await ctx.db.get(quizId);
+    const owner =
+      typeof quiz?.teacher === "string" ? quiz.teacher : quiz?.teacher?.subject;
+    if (!quiz || owner !== user.subject) {
+      return "not authenticated";
+    }
 
-    const questions = ctx.db
+    const questions = await ctx.db
       .query("questions")
       .withIndex("by_quiz", (question) => {
         return question.eq("quizId", quizId);

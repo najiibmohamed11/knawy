@@ -1,110 +1,91 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import {
-  Preloaded,
-  useConvexAuth,
-  usePreloadedQuery,
-  useQuery,
-} from "convex/react";
-import { api } from "@/convex/_generated/api";
-import CreateRoom from "./CreatRoom";
-import { Card, CardFooter } from "@/components/ui/card";
-import { CircleHelp, Clock10 } from "lucide-react";
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import QuizCardSkeliton from "./QuizCardSkeliton";
+
+import { useEffect, useState } from "react";
+import { type Preloaded, useConvexAuth, usePreloadedQuery } from "convex/react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import Invalid from "@/app/components/Invalid";
+import { ArrowRight, CircleHelp, Clock, NotebookPen } from "lucide-react";
+import Link from "next/link";
+import type { Doc } from "@/convex/_generated/dataModel";
+import { api } from "@/convex/_generated/api";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import UnAuthanticated from "@/app/components/UnAuthanticated";
 
-function QuizList(propert: {
+export default function QuizList({
+  preloadedTasks,
+}: {
   preloadedTasks: Preloaded<typeof api.quiz.getQuizzes>;
 }) {
-  const data = usePreloadedQuery(propert.preloadedTasks);
-  const [quizzes, setquizzes] = useState(data);
+  const data = usePreloadedQuery(preloadedTasks);
+  const [quizzes, setQuizzes] = useState(data);
   const { isAuthenticated } = useConvexAuth();
   const [parent] = useAutoAnimate();
-  console.log("first then .........");
-  console.log(isAuthenticated);
+
   useEffect(() => {
-    if (isAuthenticated) {
-      console.log("called.........");
-      setquizzes(data);
-    }
+    if (isAuthenticated) setQuizzes(data);
   }, [isAuthenticated, data]);
-  if (!quizzes) {
-    return (
-      <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((numb) => (
-          <QuizCardSkeliton key={numb} />
-        ))}
-      </div>
-    );
-  }
-  if (typeof quizzes === "string") {
-    return <UnAuthanticated />;
-  }
 
-  if (quizzes.length === 0) {
-    return (
-      <div className="border-muted-foreground/30 bg-muted/10 hover:border-muted-foreground/50 hover:bg-muted/20 mt-10 flex flex-col items-center justify-center rounded-2xl border border-dashed p-10 text-center transition-all">
-        <div className="bg-primary/10 text-primary mb-6 flex h-24 w-24 items-center justify-center rounded-full">
-          <CircleHelp className="h-12 w-12" />
-        </div>
+  if (typeof quizzes === "string") return <UnAuthanticated />;
 
-        <h2 className="text-2xl font-semibold tracking-tight">
-          No quizzes found
-        </h2>
-        <p className="text-muted-foreground mt-2 max-w-md">
-          You haven’t created any quizzes yet. Create your first quiz to get
-          started.
+  if (!quizzes.length) {
+    return (
+      <Card className="items-center gap-2 border-dashed px-5 py-16 text-center shadow-none">
+        <NotebookPen className="text-primary mb-2 size-8" />
+        <h2 className="font-semibold">No quizzes yet</h2>
+        <p className="text-muted-foreground text-sm">
+          Select Create quiz to start adding questions.
         </p>
-
-        <div className="mt-6">
-          <CreateRoom />
-        </div>
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div
-      className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
-      ref={parent}
-    >
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" ref={parent}>
       {quizzes.map((quiz) => {
         return (
-          <Link key={quiz._id} href={`./teacher/${quiz._id}`}>
-            <Card className="h-55 p-0">
-              <div className="p-5">
-                <div className="flex justify-between">
-                  <h1 className="truncate font-bold">{quiz?.name}</h1>
-                  <Badge
-                    className={`h-6 w-fit rounded-4xl ${quiz.status === "active" ? "bg-[#A5D6A7]" : "bg-yellow-400"} px-2 text-black`}
-                  >
-                    {quiz.status}
-                  </Badge>
-                </div>
-                <div className="mt-5 space-y-3">
-                  <div className="flex items-center">
-                    <Clock10 className="mr-2 h-4 w-4" />
-                    <span>
-                      {quiz.duration
-                        ? `${quiz.duration / 60000} minutes`
-                        : "not have limit"}{" "}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center">
-                    <CircleHelp className="mr-2 h-4 w-4" />
-                    <span> {quiz.numberOfQuestions} questions</span>
-                  </div>
-                </div>
-              </div>
-
-              <CardFooter className="flex h-full w-full justify-between rounded-b-xl bg-[#A5D6A7] dark:text-black">
-                {new Date(quiz._creationTime).toDateString()}
-                {/* <Pause className="h-4 w-4" /> */}
+          <Link
+            key={quiz._id}
+            href={`/teacher/${quiz._id}`}
+            className="group focus-visible:ring-ring rounded-xl outline-none focus-visible:ring-2"
+          >
+            <Card className="group-hover:border-primary/50 h-full gap-4 overflow-hidden pt-5 pb-0 transition-colors">
+              <CardHeader className="flex items-start justify-between gap-3 px-5">
+                <h2
+                  className="line-clamp-2 font-semibold wrap-anywhere"
+                  title={quiz.name}
+                >
+                  {quiz.name}
+                </h2>
+                <QuizStatus quiz={quiz} />
+              </CardHeader>
+              <CardContent className="text-muted-foreground grid gap-2 px-5 text-sm">
+                <span className="flex items-center gap-2">
+                  <Clock className="size-4" />
+                  {quiz.duration
+                    ? `${quiz.duration / 60000} min`
+                    : "No time limit"}
+                </span>
+                <span className="flex items-center gap-2">
+                  <CircleHelp className="size-4" />
+                  {quiz.numberOfQuestions}{" "}
+                  {quiz.numberOfQuestions === 1 ? "question" : "questions"}
+                </span>
+              </CardContent>
+              <CardFooter className="bg-primary/5 text-primary mt-auto justify-between px-5 py-3 text-xs">
+                <time dateTime={new Date(quiz._creationTime).toISOString()}>
+                  {new Date(quiz._creationTime).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })}
+                </time>
+                <ArrowRight className="size-4 transition-transform motion-safe:group-hover:translate-x-1" />
               </CardFooter>
             </Card>
           </Link>
@@ -114,4 +95,29 @@ function QuizList(propert: {
   );
 }
 
-export default QuizList;
+function QuizStatus({ quiz }: { quiz: Doc<"quizzes"> }) {
+  const { status, expiresAt, duration, remainingTime } = quiz;
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    if (!expiresAt) {
+      setExpired(false);
+      return;
+    }
+    const delay = expiresAt - Date.now();
+    setExpired(delay <= 0);
+    if (delay <= 0) return;
+    const timeout = setTimeout(() => setExpired(true), delay);
+    return () => clearTimeout(timeout);
+  }, [expiresAt]);
+
+  const active = status === "active";
+  if (duration && (active ? expired : !remainingTime)) {
+    return <Badge variant="outline">Ended</Badge>;
+  }
+  return (
+    <Badge variant={active ? "default" : "secondary"}>
+      {active ? "Active" : "Paused"}
+    </Badge>
+  );
+}

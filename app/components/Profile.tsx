@@ -1,114 +1,90 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
-import { AvatarFallback, AvatarImage } from "@radix-ui/react-avatar";
-import { ChevronDown, LogOut } from "lucide-react";
+import { useState } from "react";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
+import { ChevronDown, LogOut } from "lucide-react";
+import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import ProfileSkeletonIcon from "../teacher/components/ProfileSkeletonIcon";
-function Profile() {
+
+export default function Profile() {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
-  const [isOpen, setIsOpen] = useState(false);
-  const profileRef = useRef<HTMLDivElement>(null);
-  const navigater = useRouter();
+  const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const handleClick = (e: Event) => {
-      if (
-        !profileRef.current ||
-        profileRef.current.contains(e.target as Node)
-      ) {
-        return;
-      }
+  if (!isLoaded) return <Skeleton className="size-9 rounded-full" />;
+  if (!user) return null;
 
-      setIsOpen(false);
-    };
+  const email = user.primaryEmailAddress?.emailAddress;
+  const name = user.fullName?.trim() || user.username || email || "Teacher";
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
-    document.addEventListener("mousedown", handleClick);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-    };
-  }, [isOpen]);
-
-  if (!isLoaded) {
-    return <ProfileSkeletonIcon />;
-  }
-
-  if (!user) {
-    return null;
-  }
-
-  const handleSignOut = async () => {
+  async function handleSignOut() {
+    setPending(true);
     try {
-      await signOut();
-      navigater.push("/");
-    } catch (e) {
-      console.log(e);
+      await signOut({ redirectUrl: "/" });
+    } catch {
+      setPending(false);
+      toast.error("Couldn’t log out. Please try again.");
     }
-  };
-  const getAvaterName = (fullName: string) => {
-    return fullName
-      .split(" ")
-      .map((name) => name[0])
-      .join("")
-      .toUpperCase();
-  };
+  }
 
   return (
-    <div className="relative" ref={profileRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex cursor-pointer items-center justify-center gap-1"
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          className="group gap-1 rounded-full has-[>svg]:px-0.5"
+          aria-label="Open account menu"
+          disabled={pending}
+        >
+          <Avatar>
+            <AvatarImage src={user.imageUrl} alt="" />
+            <AvatarFallback className="bg-primary/10 text-primary text-xs">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <ChevronDown className="text-muted-foreground size-3.5 transition-transform group-data-[state=open]:rotate-180" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        collisionPadding={12}
+        className="w-64 max-w-[calc(100vw-1.5rem)]"
       >
-        <Avatar>
-          <AvatarImage src={user.imageUrl} alt="profile" />
-          <AvatarFallback className="text-background bg-foreground flex w-full items-center justify-center text-sm">
-            {getAvaterName(user.fullName ?? "")}
-          </AvatarFallback>
-        </Avatar>
-        <ChevronDown
-          size={20}
-          className={`transition-transform ${isOpen && "rotate-180"}`}
-        />
-      </button>
-      {isOpen && (
-        <Card className="slide-in-from-top-5 animate-in absolute top-11 right-1 z-1 rounded-xl p-4 transition-all duration-200 ease-in-out">
-          <CardContent className="flex items-center gap-2 truncate font-medium">
-            <Avatar>
-              <AvatarImage src={user.imageUrl} alt="profile" />
-              <AvatarFallback className="text-background bg-foreground flex w-full items-center justify-center text-sm">
-                {getAvaterName(user.fullName ?? "")}
-              </AvatarFallback>
-            </Avatar>
-            <div className="">
-              <span>{user.fullName}</span>
-              <span className="block text-xs font-light">
-                {user.primaryEmailAddress?.emailAddress}
-              </span>
-            </div>
-          </CardContent>
-          <Separator />
-
-          <CardFooter
-            onClick={handleSignOut}
-            className="flex cursor-pointer items-center justify-center gap-2 text-center text-base font-normal text-red-500 dark:text-red-500"
-          >
-            <LogOut size={18} />
-            <p>Log out</p>
-          </CardFooter>
-        </Card>
-      )}
-    </div>
+        <DropdownMenuLabel className="grid gap-0.5">
+          <span className="truncate" title={name}>
+            {name}
+          </span>
+          {email && email !== name && (
+            <span
+              className="text-muted-foreground truncate text-xs font-normal"
+              title={email}
+            >
+              {email}
+            </span>
+          )}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={handleSignOut}>
+          <LogOut /> Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
-
-export default Profile;

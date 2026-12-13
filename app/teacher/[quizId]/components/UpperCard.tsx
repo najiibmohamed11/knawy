@@ -1,65 +1,37 @@
-import { Card } from "@/components/ui/card";
-import { ShieldQuestionMark, User } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { CircleHelp, Users } from "lucide-react";
 import CopyToClipboard from "./CopyToClipboard";
-import Timer from "./Timer";
 import QuizStatusBtn from "./QuizStatusBtn";
-import { Doc } from "@/convex/_generated/dataModel";
-import { useForceUpdate } from "@/app/hooks/useForceUpdate";
-interface upperCardProp {
-  quizDetails: Doc<"quizzes">;
-  questionLength: number;
-  studnetsLength: number;
-  quizId: string;
-}
-function UpperCard({
+import type { Doc } from "@/convex/_generated/dataModel";
+
+export default function UpperCard({
   quizDetails,
   questionLength,
-  studnetsLength,
-  quizId,
-}: upperCardProp) {
-  const forceRerender = useForceUpdate();
+  studentsLength,
+}: {
+  quizDetails: Doc<"quizzes">;
+  questionLength: number;
+  studentsLength: number;
+}) {
   return (
-    <Card className="mt-4 grid h-50 grid-cols-2 p-5">
-      <div className="gap-y-2">
-        <div>
-          <h1 className="font-semibold">Queations</h1>
-          <div className="mt-2 flex items-center gap-2">
-            <ShieldQuestionMark size={18} />
-            <h1 className="font-semibold">{questionLength}</h1>
+    <Card className="mt-5">
+      <CardContent className="grid items-center gap-5 px-4 sm:px-6 md:grid-cols-[1fr_minmax(17rem,22rem)]">
+        <div className="grid gap-4">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <span className="flex items-center gap-2">
+              <CircleHelp className="text-muted-foreground size-4" />
+              {questionLength} {questionLength === 1 ? "question" : "questions"}
+            </span>
+            <span className="flex items-center gap-2">
+              <Users className="text-muted-foreground size-4" />
+              {studentsLength}{" "}
+              {studentsLength === 1 ? "participant" : "participants"}
+            </span>
           </div>
+          <QuizStatusBtn quiz={quizDetails} />
         </div>
-        <div className="mt-2">
-          <h1 className="font-semibold">Participants</h1>
-          <div className="mt-2 flex items-center gap-2">
-            <User size={18} />
-            <h1 className="font-semibold">{studnetsLength}</h1>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex h-full flex-col items-end justify-between">
-        <div className="flex">
-          <div className="bg-accent-foreground w-full rounded-md p-2 font-semibold text-white dark:text-black">
-            http://quiz-app/quiz/we.........
-          </div>
-          <CopyToClipboard quizId={quizId} />
-        </div>
-        <Timer
-          remainingTime={quizDetails.remainingTime}
-          quizStatus={quizDetails.status}
-          expiresAt={quizDetails.expiresAt}
-          setIsTimerEnded={forceRerender}
-        />
-        <QuizStatusBtn
-          quizStatus={quizDetails.status}
-          remainingTime={quizDetails.remainingTime}
-          duration={quizDetails.duration}
-          expiresAt={quizDetails.expiresAt ?? 0}
-          quizId={quizId}
-        />
-      </div>
+        <CopyToClipboard quizId={quizDetails._id} />
+      </CardContent>
     </Card>
   );
 }
-
-export default UpperCard;

@@ -54,6 +54,13 @@ function McqQuestions() {
   const handleRemoveOption = (index: number) => {
     setForm((prev) => ({
       ...prev,
+      correctAnswerIndex:
+        prev.correctAnswerIndex === index
+          ? undefined
+          : prev.correctAnswerIndex !== undefined &&
+              prev.correctAnswerIndex > index
+            ? prev.correctAnswerIndex - 1
+            : prev.correctAnswerIndex,
       options: prev.options.filter((_, i) => i !== index),
     }));
   };
@@ -76,7 +83,7 @@ function McqQuestions() {
     const questionId = createMcq({ ...form, quizId: quizId as Id<"quizzes"> });
 
     toast.promise(questionId, {
-      loading: "Loading....",
+      loading: "Adding question…",
       success: () => {
         setForm({
           question: "",
@@ -85,12 +92,14 @@ function McqQuestions() {
           questionType: "MCQ",
         });
         setIsLoading(false);
-        return "created successfuly";
+        return "Question added.";
       },
       error: (e) => {
         setIsLoading(false);
         const errorMessage =
-          e instanceof ConvexError ? e.data : "something went wrong";
+          e instanceof ConvexError
+            ? e.data
+            : "Couldn’t save the question. Please try again.";
         setError(errorMessage);
         return errorMessage;
       },
@@ -100,20 +109,31 @@ function McqQuestions() {
   return (
     <form onSubmit={handleSubmit} className="grid gap-4">
       <Textarea
+        aria-label="Question"
         placeholder="Enter your question"
         value={form.question}
         onChange={handleQuestionChange}
       />
 
+      <p className="text-muted-foreground text-sm">
+        Select the correct answer.
+      </p>
       <RadioGroup
+        aria-label="Correct answer"
         value={form.correctAnswerIndex?.toString() ?? ""}
         onValueChange={(val) => handleCorrectAnswer(Number(val))}
       >
         {form.options.map((option, index) => (
           <div key={index} className="flex items-center gap-3">
-            <Label className="px-1">{String.fromCharCode(65 + index)}</Label>
-            <RadioGroupItem value={index.toString()} />
+            <Label htmlFor={`option-${index}`}>
+              {String.fromCharCode(65 + index)}
+            </Label>
+            <RadioGroupItem
+              aria-label={`Mark option ${String.fromCharCode(65 + index)} correct`}
+              value={index.toString()}
+            />
             <Input
+              id={`option-${index}`}
               placeholder={`Option ${String.fromCharCode(65 + index)}`}
               value={option}
               onChange={(e) => handleOptionChange(e, index)}
@@ -122,6 +142,8 @@ function McqQuestions() {
               disabled={form.options.length < 3}
               type="button"
               variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove option ${String.fromCharCode(65 + index)}`}
               onClick={() => handleRemoveOption(index)}
             >
               <X />
@@ -133,14 +155,20 @@ function McqQuestions() {
       <Button
         disabled={form.options.length >= 5}
         type="button"
-        className="w-1/3"
+        variant="outline"
+        size="sm"
+        className="justify-self-start"
         onClick={handleAddOption}
       >
         Add option
       </Button>
-      <em className="text-center text-red-500">{error && error}</em>
+      {error && (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      )}
       <Button disabled={isLoading} type="submit">
-        {isLoading ? "Adding....." : "Add Question"}
+        {isLoading ? "Adding…" : "Add question"}
       </Button>
     </form>
   );

@@ -1,17 +1,15 @@
 import { getToken } from "@/app/hooks/getToken";
-import Back from "./components/Back";
+import UnAuthanticated from "@/app/components/UnAuthanticated";
 import { api } from "@/convex/_generated/api";
 import { preloadQuery } from "convex/nextjs";
 import ReactivePart from "./components/ReactivePart";
 interface RoomPageProps {
-  params: {
-    quizId: string;
-  };
+  params: Promise<{ quizId: string }>;
 }
 export default async function Room({ params }: RoomPageProps) {
   const token = await getToken();
   const { quizId } = await params;
-  if (!token) return null;
+  if (!token) return <UnAuthanticated />;
 
   const preloadQuizDetails = await preloadQuery(
     api.quiz.getQuizDetails,
@@ -29,12 +27,10 @@ export default async function Room({ params }: RoomPageProps) {
   );
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl">
-      <ReactivePart
-        preloadQuizDetails={preloadQuizDetails}
-        students={preloadStudents}
-        quizId={quizId}
-      />
-    </div>
+    <ReactivePart
+      preloadQuizDetails={preloadQuizDetails}
+      students={preloadStudents}
+      quizId={quizId}
+    />
   );
 }

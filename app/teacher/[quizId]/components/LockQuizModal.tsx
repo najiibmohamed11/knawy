@@ -12,6 +12,7 @@ import {
   type RosterEntry,
 } from "@/lib/roster";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -29,7 +30,7 @@ export default function LockQuizModal(props: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button variant="outline">
           <Lock />
           {props.column ? "Edit roster" : "Lock quiz"}
         </Button>
@@ -129,7 +130,7 @@ function RosterForm({
 
   return (
     <>
-      <div className="min-h-0 space-y-5 overflow-y-auto px-1 pb-1">
+      <div className="min-h-0 min-w-0 space-y-5 overflow-y-auto px-1 pb-1">
         <ImportStudents
           onPending={setPendingImport}
           onImport={(rows, label) => {
@@ -208,14 +209,13 @@ function RosterForm({
                 key={row.id}
                 className="flex min-h-11 cursor-pointer items-center gap-3 p-2"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={row.selected}
-                  onChange={(e) =>
+                  onCheckedChange={(checked) =>
                     setEntries(
                       new Map(entries).set(row.id, {
                         ...row,
-                        selected: e.target.checked,
+                        selected: checked === true,
                       }),
                     )
                   }

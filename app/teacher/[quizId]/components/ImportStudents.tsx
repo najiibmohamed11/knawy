@@ -1,5 +1,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { readRoster, type RosterEntry } from "@/lib/roster";
 import { createRosterTemplate } from "@/lib/roster-template";
@@ -85,17 +93,19 @@ export default function ImportStudents({
       )}
       {sheet && (
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="id-column">ID column</label>
-          <select
-            id="id-column"
-            value={column}
-            onChange={(e) => setColumn(e.target.value)}
-            className="max-w-full rounded border p-2"
-          >
-            {sheet.choices.map((choice) => (
-              <option key={choice}>{choice}</option>
-            ))}
-          </select>
+          <Label htmlFor="id-column">ID column</Label>
+          <Select value={column} onValueChange={setColumn}>
+            <SelectTrigger id="id-column" className="max-w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sheet.choices.map((choice) => (
+                <SelectItem key={choice} value={choice}>
+                  {choice}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button
             variant="outline"
             onClick={() => {

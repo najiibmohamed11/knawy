@@ -1,20 +1,18 @@
-"use client";
 import { AlarmClockOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
-export default function QuizExpired() {
+export default function QuizExpired({ resultUrl }: { resultUrl: string }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-center">
-      <AlarmClockOff className="text-primary h-12 w-12" />
-      <h2 className="text-primary text-xl font-semibold">Time’s up!</h2>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+      <AlarmClockOff className="text-primary size-10" />
+      <h1 className="text-xl font-semibold">Time’s up!</h1>
       <p className="text-muted-foreground">
-        The quiz duration has ended. You can check your resault if you submit
-        answers
+        Your submitted answers have been saved.
       </p>
-      <Link href="/result">
-        <Button>chek what i have so far</Button>
-      </Link>
-    </div>
+      <Button asChild>
+        <Link href={resultUrl}>View results</Link>
+      </Button>
+    </main>
   );
 }

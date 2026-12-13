@@ -1,40 +1,64 @@
 "use client";
-import { Button } from "@/components/ui/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
 import { Check, Copy } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-function CopyToClipboard({ quizId }: { quizId: string }) {
-  const [isCopied, setIscopied] = useState(false);
-  const [quizeUrl, setQuizeUrl] = useState<string | null>(null);
-
+export default function CopyToClipboard({ quizId }: { quizId: string }) {
+  const [copied, setCopied] = useState(false);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
   useEffect(() => {
-    setQuizeUrl(`${window.location.origin}/${quizId}/student`);
-  }, [quizId]);
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+  const url = origin ? `${origin}/${quizId}/student` : "";
 
-  const copyToClipboard = async () => {
+  async function copy() {
     try {
-      if (!quizeUrl) {
-        return;
-      }
-      await navigator.clipboard.writeText(quizeUrl);
-      setIscopied(true);
-      setTimeout(() => {
-        setIscopied(false);
-      }, 1000);
-    } catch (e) {
-      console.log(e);
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      toast.error("Select the student link and copy it manually.");
     }
-  };
+  }
 
   return (
-    <Button
-      variant="ghost"
-      className="cursor-pointer hover:bg-transparent"
-      onClick={copyToClipboard}
-    >
-      {isCopied ? <Check /> : <Copy />}
-    </Button>
+    <div className="grid min-w-0 gap-2">
+      <Label htmlFor="student-link">Student link</Label>
+      <InputGroup>
+        <InputGroupInput
+          id="student-link"
+          readOnly
+          value={url}
+          onFocus={(e) => e.target.select()}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton
+            variant="secondary"
+            disabled={!url}
+            onClick={copy}
+            aria-live="polite"
+          >
+            {copied ? (
+              <>
+                <Check /> Copied
+              </>
+            ) : (
+              <>
+                <Copy /> Copy
+              </>
+            )}
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </div>
   );
 }
-
-export default CopyToClipboard;

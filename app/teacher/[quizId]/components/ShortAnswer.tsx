@@ -1,11 +1,10 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/convex/_generated/api";
-import { Label } from "@radix-ui/react-label";
+import { Label } from "@/components/ui/label";
 import { useMutation } from "convex/react";
-import { AlertCircle } from "lucide-react";
+
 import React, { ChangeEvent, FormEvent, useState } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -36,63 +35,58 @@ function ShortAnswer() {
     e.preventDefault();
     const result = shortAnswerSchema.safeParse(form);
     if (!result.success) {
-      console.log(result);
       setError(result.error.issues[0].message);
       return;
     }
 
     setError("");
-
+    setIsLoading(true);
     const creatingPromise = createShortAnswerQuestion({
       ...form,
       quizId: quizId as Id<"quizzes">,
     });
 
     toast.promise(creatingPromise, {
-      loading: "Loading....",
+      loading: "Adding question…",
       success: () => {
         setForm({ question: "", questionType: "Short Answer", answer: "" });
         setIsLoading(false);
-        return "created successfuly";
+        return "Question added.";
       },
       error: (e) => {
         setIsLoading(false);
         const errorMessage =
-          e instanceof ConvexError ? e.data : "something went wrong";
+          e instanceof ConvexError
+            ? e.data
+            : "Couldn’t save the question. Please try again.";
         setError(errorMessage);
-        return "Error";
+        return errorMessage;
       },
     });
   };
   return (
     <form onSubmit={handleSubmit} className="grid gap-4">
       <Textarea
+        aria-label="Question"
         value={form.question}
-        placeholder="enter her question that you want "
+        placeholder="Enter your question"
         onChange={questionOnchange}
       />
-      <div className="flex items-center justify-center gap-4">
-        <Label htmlFor="answer">Answer</Label>
-        <Input
-          value={form.answer}
-          onChange={answerOnchange}
-          id="answer"
-          placeholder="answer(optional)"
-        />
+      <div className="grid gap-2">
+        <Label htmlFor="answer">Reference answer (optional)</Label>
+        <Input value={form.answer} onChange={answerOnchange} id="answer" />
       </div>
 
-      <Alert className="bg-secondary bg border-yellow-500 text-yellow-700">
-        <AlertCircle className="h-4 w-4" />
-        <AlertTitle>Warning</AlertTitle>
-        <AlertDescription>
-          Short answer questions can be tricky to grade automatically. 👉
-          Teachers will be able to review and correct these answers
-          manually.{" "}
-        </AlertDescription>
-      </Alert>
-      <em className="text-red-500">{error && error}</em>
+      <p className="text-muted-foreground text-sm">
+        You can grade short answers in Student Answers.
+      </p>
+      {error && (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      )}
       <Button disabled={isLoading} type="submit">
-        {isLoading ? "Adding....." : "Add Question"}
+        {isLoading ? "Adding…" : "Add question"}
       </Button>
     </form>
   );
