@@ -39,6 +39,18 @@ export default function StudentPerformance({
   students: Student[];
   quizId: string;
 }) {
+  const performance = students.filter(
+    (student) =>
+      !student.admissionDenied ||
+      student.name ||
+      student.completedQuestions ||
+      student.answers.length ||
+      student.events?.length ||
+      student.sessionClaimedAt ||
+      student.closedReason ||
+      student.departures ||
+      student.violationCount,
+  );
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
@@ -120,7 +132,7 @@ export default function StudentPerformance({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {!students.length && (
+              {!performance.length && (
                 <TableRow>
                   <TableCell
                     className="text-muted-foreground h-24 text-center"
@@ -132,7 +144,7 @@ export default function StudentPerformance({
                   </TableCell>
                 </TableRow>
               )}
-              {students.map((student) => {
+              {performance.map((student) => {
                 const answers = new Map(
                   student.answers.map((answer) => [answer.questionId, answer]),
                 );

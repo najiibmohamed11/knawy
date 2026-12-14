@@ -91,6 +91,13 @@ export default function ImportStudents({
           {error}
         </p>
       )}
+      {!!sheet?.duplicates && (
+        <p role="status" className="text-muted-foreground text-sm">
+          Skipped {sheet.duplicates} duplicate ID{" "}
+          {sheet.duplicates === 1 ? "row" : "rows"}. The first row for each ID
+          will be imported.
+        </p>
+      )}
       {sheet && (
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor="id-column">ID column</Label>

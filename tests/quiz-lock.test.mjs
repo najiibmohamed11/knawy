@@ -35,12 +35,17 @@ for (const bookType of ["xlsx", "xls"]) {
     },
   );
 }
-test("invalid or duplicate ID columns cannot be selected", () => {
+test("invalid or ambiguous ID columns cannot be selected", () => {
   for (const data of [
     [],
     [["ID"]],
     [["ID"], [" "]],
-    [["ID"], ["A"], [" a "]],
+    [["Code"], ["A"], [" a "]],
+    [["Name"], ["Lee"]],
+    [
+      ["Student ID", "Name"],
+      ["", "Lee"],
+    ],
     [["ID"], ["a\nb"]],
   ]) {
     assert.throws(() => readRoster(data));
@@ -53,6 +58,21 @@ test("invalid or duplicate ID columns cannot be selected", () => {
     ]).choices,
     ["ID"],
   );
+});
+
+test("repeated student IDs keep the first row and never turn names into IDs", () => {
+  const table = readRoster([
+    ["Name", "Student ID"],
+    ["First student", "001"],
+    ["Second student", "002"],
+    ["Different name", " 001 "],
+  ]);
+  assert.deepEqual(table.choices, ["Student ID"]);
+  assert.deepEqual(table.data, [
+    ["First student", "001"],
+    ["Second student", "002"],
+  ]);
+  assert.equal(table.duplicates, 1);
 });
 
 // Opt in only against an isolated anonymous local Convex instance.

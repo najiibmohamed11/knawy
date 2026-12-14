@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import {
   isOnLockedRoster,
+  isNameHeader,
   normalizeStudentId,
   validStudentId,
   type RosterEntry,
@@ -86,9 +87,22 @@ function RosterForm({
     (row) => row.id.includes(term) || row.name.toLowerCase().includes(term),
   );
 
-  function add(rows: RosterEntry[]) {
+  function add(rows: RosterEntry[], repairSwapped = false) {
     setEntries((current) => {
       const next = new Map(current);
+      if (repairSwapped) {
+        const importedIds = new Set(
+          rows.map((row) => normalizeStudentId(row.id)),
+        );
+        for (const entry of current.values()) {
+          if (
+            !importedIds.has(entry.id) &&
+            importedIds.has(normalizeStudentId(entry.name))
+          ) {
+            next.set(entry.id, { ...entry, selected: false });
+          }
+        }
+      }
       for (const row of rows) {
         const key = normalizeStudentId(row.id);
         next.set(key, {
@@ -134,7 +148,7 @@ function RosterForm({
         <ImportStudents
           onPending={setPendingImport}
           onImport={(rows, label) => {
-            add(rows);
+            add(rows, !!column && isNameHeader(column));
             setIdLabel(label);
           }}
         />
