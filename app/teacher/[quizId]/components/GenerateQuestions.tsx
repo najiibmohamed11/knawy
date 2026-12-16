@@ -2,7 +2,12 @@ import { useState } from "react";
 import { experimental_useObject as useObject } from "@ai-sdk/react";
 import { RotateCw, WandSparkles } from "lucide-react";
 import z from "zod";
-import { questionSchema, type questionSchemaType } from "@/schema/ai";
+import {
+  questionTypes as types,
+  topicLimit,
+  questionSchema,
+  type questionSchemaType,
+} from "@/schema/ai";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,14 +30,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import QuestionItem from "./questionItem";
 
-const types = ["Multiple Choice", "True/False", "Short Answer"] as const;
-
 export default function GenerateQuestions() {
   const {
     object: questions,
     isLoading,
     error,
     clear,
+    stop,
     submit,
   } = useObject({
     api: "/api/generateQuestions",
@@ -44,8 +48,17 @@ export default function GenerateQuestions() {
   const [questionsLength, setLength] = useState("10");
   const [topic, setTopic] = useState("");
 
+  const ready = (questions ?? []).flatMap((item) => {
+    const result = questionSchema.safeParse(item);
+    return result.success ? [result.data] : [];
+  });
+
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open && isLoading) stop();
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline">
           <WandSparkles /> Generate questions
@@ -58,7 +71,7 @@ export default function GenerateQuestions() {
             Review each suggestion before adding it to your quiz.
           </DialogDescription>
         </DialogHeader>
-        {!questions ? (
+        {!questions && !isLoading ? (
           <form
             className="grid gap-5"
             onSubmit={(event) => {
@@ -75,6 +88,7 @@ export default function GenerateQuestions() {
               <Label htmlFor="topic">Topic</Label>
               <Textarea
                 id="topic"
+                maxLength={topicLimit}
                 required
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
@@ -122,60 +136,42 @@ export default function GenerateQuestions() {
               type="submit"
               disabled={isLoading || !topic.trim() || !questionsTypes.length}
             >
-              {isLoading ? (
-                <>
-                  <Spinner /> Generating…
-                </>
-              ) : (
-                "Generate questions"
-              )}
+              Generate questions
             </Button>
           </form>
         ) : (
           <>
-            <div className="max-h-[50dvh] divide-y overflow-y-auto">
-              {questions.map((item, index) => {
-                const result = questionSchema.safeParse(item);
-                if (
-                  !result.success ||
-                  (result.data.questionType === "Multiple Choice" &&
-                    !result.data.options?.[result.data.correctIndex])
-                ) {
-                  return isLoading ? null : (
-                    <p
-                      key={index}
-                      className="text-muted-foreground py-2 text-sm"
-                    >
-                      Question {index + 1} is incomplete.
-                    </p>
-                  );
-                }
-                return <QuestionItem key={index} question={result.data} />;
-              })}
-              {!questions.length && !isLoading && (
-                <p className="text-sm">No questions were generated.</p>
-              )}
-            </div>
-            <Button
-              variant="outline"
-              disabled={isLoading}
-              onClick={() => clear()}
+            <p
+              role="status"
+              className="text-muted-foreground flex items-center gap-2 text-sm"
             >
-              {isLoading ? (
-                <>
-                  <Spinner /> Generating…
-                </>
-              ) : (
-                <>
-                  <RotateCw /> Start over
-                </>
-              )}
-            </Button>
+              {isLoading && <Spinner />}
+              {ready.length} of {questionsLength} questions ready
+              {!isLoading &&
+                ready.length < Number(questionsLength) &&
+                ". Some questions were missing or didn’t pass validation."}
+            </p>
+            <div className="max-h-[50dvh] divide-y overflow-y-auto">
+              {ready.map((item) => (
+                <QuestionItem key={item.question} question={item} />
+              ))}
+            </div>
+            {isLoading ? (
+              <Button variant="outline" onClick={stop}>
+                Stop generating
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={clear}>
+                <RotateCw /> Start over
+              </Button>
+            )}
           </>
         )}
         {error && (
           <p role="alert" className="text-destructive text-sm">
-            Couldn’t generate questions. Please try again.
+            {error.message === "quota"
+              ? "Gemini’s request limit was reached. Wait a minute before trying again. If the daily limit is reached, it resets at midnight Pacific time."
+              : "Couldn’t generate questions. Please try again."}
           </p>
         )}
       </DialogContent>

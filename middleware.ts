@@ -1,10 +1,13 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-const isTeacherRoute = createRouteMatcher(["/teacher(.*)"]);
+const isProtectedRoute = createRouteMatcher([
+  "/teacher(.*)",
+  "/api/generateQuestions",
+]);
 
 export default clerkMiddleware(
   async (auth, request) => {
-    if (isTeacherRoute(request)) await auth.protect();
+    if (isProtectedRoute(request)) await auth.protect();
   },
   { signInUrl: "/sign-in", signUpUrl: "/sign-up" },
 );
@@ -12,6 +15,7 @@ export default clerkMiddleware(
 export const config = {
   matcher: [
     "/teacher/:path*",
+    "/api/generateQuestions",
     "/sign-in/:path*",
     "/sign-up/:path*",
     "/sso-callback",
